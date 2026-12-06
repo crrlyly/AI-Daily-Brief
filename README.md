@@ -1,0 +1,32 @@
+# AI Daily Brief
+
+A local web app for short AI news briefs aimed at software developers. In Phase 1, you can open the first screen and check whether the browser, app server, database, and model server can connect. Newsletter generation comes later.
+
+## Run on Windows
+
+Use Node 22.13 or newer in the 22 release line, or Node 24 or newer. Open PowerShell in the project folder and run:
+
+```powershell
+npm.cmd ci
+npm.cmd run dev
+```
+
+`npm.cmd ci` installs the package versions recorded in `package-lock.json`. `npm.cmd run dev` starts both React and Express. Open [the local app](http://127.0.0.1:5173). The message **Connected to the app server** confirms that React can reach Express. Press Ctrl+C to stop both.
+
+To try the built version, run `npm.cmd run build`, then `npm.cmd start`, and open [port 3000](http://127.0.0.1:3000). In this mode, Express also serves the browser files.
+
+## Connect MySQL and Ollama
+
+If you haven't created `.env` yet, copy `.env.example` to `.env` and fill in your own settings. These are **environment variables**, which let you configure the app without changing the code. Git ignores `.env`. Keep real credentials in that file or in your shell environment.
+
+| Setting | What to enter |
+| --- | --- |
+| `MYSQL_HOST`, `MYSQL_PORT` | Your local MySQL address. Defaults to `127.0.0.1:3306`. |
+| `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD` | An existing database and a dedicated MySQL account that can access it. The example uses `ai_daily_brief` as the database name. |
+| `OLLAMA_BASE_URL`, `OLLAMA_MODEL` | The address of the Ollama API on your other computer and the model name it serves. Include the model's tag, such as `:latest`, when needed. |
+| `OLLAMA_AUTH_TOKEN`, `OLLAMA_AUTH_HEADER` | Set the token only if the remote API requires it. Express sends it as an `Authorization: Bearer` credential by default. If a gateway in front of Ollama expects a different header, such as `X-API-Key`, enter that header name. |
+| `APP_PORT`, `NEWSLETTER_TIME_ZONE`, `OLLAMA_TIMEOUT_MS` | Optional settings for the Express port, the calendar time zone, and how many milliseconds each Ollama request may take. See the defaults in `.env.example`. |
+
+Run `npm.cmd run check:connections` after saving. For MySQL, it signs in and reads the server version. For Ollama, it asks for the list of models and looks for yours. A service with no settings is reported as **skipped**. You can still open the app while these checks are pending.
+
+See the [project glossary](docs/glossary.md) for unfamiliar terms, [phase status and verification](docs/TASKS.md) for progress, and [project conventions](AGENTS.md) for working with the code.

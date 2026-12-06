@@ -1,0 +1,40 @@
+# Project glossary
+
+Use this page when a project term is new to you. When we introduce a new concept, add one entry that explains what it means, why it helps, and where we use it. Update an existing entry if the term is already listed.
+
+## Running and checking the app
+
+| Term | What it means and why it helps here |
+| --- | --- |
+| **API route** | A method and path that tell the server what the browser is asking for. For example, React calls `GET /api/health` to find out whether Express can answer. |
+| **Environment variable** | A named setting read at startup. It lets you change the app's settings without editing its code. For example, `OLLAMA_BASE_URL` points Express to your model server. Your local `.env` holds settings and is ignored by Git. |
+| **Fixture** | A controlled example used in a test. A local stand-in Ollama server makes it possible to test timeouts and bad replies without depending on your remote computer. |
+| **Health check** | A small request that tells you whether a service can answer. The browser's health check confirms it can reach Express. A separate command checks MySQL and Ollama. |
+| **Lockfile** | A record of the exact package versions used by the app. `npm.cmd ci` reads `package-lock.json` so another install can use those same versions. |
+| **Loopback** | An address that points back to your own computer. Express listens on `127.0.0.1` so the app is reachable from your PC. |
+| **Proxy** | A middle step that forwards a request. During development, Vite forwards `/api/health` to Express, so React can use the same path during development and in the built app. |
+| **Same origin** | A page and API share the same protocol, host, and port. In the built app, Express serves both, so the browser can use paths like `/api/health` directly. |
+
+## Working with sources and AI
+
+| Term | What it means and why it helps here |
+| --- | --- |
+| **Evidence label** | A note about what the app could read. In the planned newsletter, labels such as *release notes*, *feed excerpt*, and *headline only* help readers tell how much supports a summary. |
+| **Large language model (LLM)** | A model that can work with text, including producing summaries. The planned generator will give an Ollama model selected source material and check its answers before publication. |
+| **Model tag** | Part of a model name used to choose a particular version or variant. For example, in `example-model:latest`, `:latest` is the tag. The Ollama check looks for the configured model. |
+| **Primary source** | Information from the person or organization that made the announcement. A tool's official release notes can provide direct evidence for a newsletter story. |
+| **Prompt** | Instructions and information sent to a model. We plan to keep newsletter prompts separate from app code so the instructions can be reviewed and updated in one place. |
+| **RSS and Atom** | Standard web feeds that list recent posts in a form programs can read. The app will use feeds where available instead of building a custom way to read each site. |
+| **Timeout and retry** | A timeout stops waiting after a set time. A retry makes another attempt after a temporary problem. The Ollama model check uses a timeout and retries once for temporary connection or server errors. |
+
+## Saving work and publishing issues
+
+| Term | What it means and why it helps here |
+| --- | --- |
+| **Background job** | Work that keeps running after the browser gets an initial reply. The planned newsletter job can collect and summarize articles while the browser checks its progress. |
+| **Checkpoint** | A saved point in a job. If a run stops after collecting articles, the planned retry can reuse them and pick up from there. |
+| **Deduplication** | Finding repeated copies or overlapping coverage of the same story. The planned brief groups them so one announcement appears as one story. |
+| **Job lease** | A time-limited claim on a job. In the planned worker, it allows recovery after an interruption and helps prevent two workers from publishing the same run. |
+| **Migration** | A numbered SQL change that creates or updates tables. The project will keep migrations in `db/migrations/` so changes can be applied in order. |
+| **Schema** | The layout and rules for data. A database schema describes tables and columns. A response schema describes the fields an API or model response should contain. Both help the app reject data it cannot handle. |
+| **Transaction** | A group of database changes that succeeds or fails together. The planned publisher will save an issue and its citations in one transaction so a failed write leaves the previous issue readable. |
