@@ -3,8 +3,8 @@
 ## First usable version
 
 - Run the personal app on Windows. React, Express, and MySQL run on the PC. Express uses the Ollama API that is already running on another computer. Keep the design ready to run elsewhere later.
-- Start generation manually in the MVP, the first usable version of the product. Focus on AI releases, API changes, coding agents, Model Context Protocol (MCP), plugins and skills, and useful engineering techniques. One well-supported story is enough.
-- Link to sources and label the evidence for each story. Prefer primary sources, such as a release announcement from the team that built the tool. Avoid old or repeated stories unless there is a meaningful update. If only a headline is available, label it and keep the coverage within what the headline says. Show which sources were unavailable.
+- Start generation manually in the MVP, the first usable version of the product. Focus on AI releases, API changes, coding agents, Model Context Protocol (MCP), plugins and skills, and useful engineering techniques. Let useful evidence determine the issue's length. One well-supported story is enough.
+- Link to sources and label the evidence for each story, such as article text, release notes, a feed excerpt, or a headline. Prefer primary sources, such as a release announcement from the team that built the tool. Avoid old or repeated stories unless there is a meaningful update. If only a headline is available, label it and keep the coverage within what the headline says. Show which sources were unavailable.
 
 ## Daily issues and retries
 

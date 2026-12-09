@@ -19,8 +19,8 @@ Use this page when a project term is new to you. When we introduce a new concept
 
 | Term | What it means and why it helps here |
 | --- | --- |
-| **Evidence label** | A note about what the app could read. In the planned newsletter, labels such as *release notes*, *feed excerpt*, and *headline only* help readers tell how much supports a summary. |
 | **DNS lookup** | Finding the numeric network address for a website name. The RSS client checks and uses the same address to prevent DNS rebinding, where a later lookup for the same name gives a different destination. |
+| **Evidence label** | A note about what the app could read. In the planned newsletter, labels such as *release notes*, *feed excerpt*, and *headline only* help readers tell how much supports a summary. |
 | **Large language model (LLM)** | A model that can work with text, including producing summaries. The planned generator will give an Ollama model selected source material and check its answers before publication. |
 | **Model tag** | Part of a model name used to choose a particular version or variant. For example, in `example-model:latest`, `:latest` is the tag. The Ollama check looks for the configured model. |
 | **Primary source** | Information from the person or organization that made the announcement. A tool's official release notes can provide direct evidence for a newsletter story. |
@@ -33,10 +33,11 @@ Use this page when a project term is new to you. When we introduce a new concept
 
 | Term | What it means and why it helps here |
 | --- | --- |
+| **Connection pool** | A small group of database connections that requests can borrow and return. Express uses one pool to save source edits without opening a new connection for every request. |
 | **Background job** | Work that keeps running after the browser gets an initial reply. The planned newsletter job can collect and summarize articles while the browser checks its progress. |
 | **Checkpoint** | A saved point in a job. If a run stops after collecting articles, the planned retry can reuse them and pick up from there. |
 | **Deduplication** | Finding repeated copies or overlapping coverage of the same story. The planned brief groups them so one announcement appears as one story. |
 | **Job lease** | A time-limited claim on a job. In the planned worker, it allows recovery after an interruption and helps prevent two workers from publishing the same run. |
 | **Migration** | A numbered SQL change that creates or updates tables. The project will keep migrations in `db/migrations/` so changes can be applied in order. |
 | **Schema** | The layout and rules for data. A database schema describes tables and columns. A response schema describes the fields an API or model response should contain. Both help the app reject data it cannot handle. |
-| **Transaction** | A group of database changes that succeeds or fails together. The planned publisher will save an issue and its citations in one transaction so a failed write leaves the previous issue readable. |
+| **Transaction** | A group of database operations that succeeds or fails together. A source edit uses one to hold the row while Express reads and updates it. The planned publisher will also use transactions to save issues and their citations together. |

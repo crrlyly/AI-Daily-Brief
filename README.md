@@ -1,6 +1,6 @@
 # AI Daily Brief
 
-A local web app for short AI news briefs aimed at software developers. In Phase 1, you can open the first screen and check whether the browser, app server, database, and model server can connect. Newsletter generation comes later.
+A local web app for short AI news briefs aimed at software developers. The current screen checks whether the browser can reach Express. The API supports adding and editing sources. Newsletter generation comes later.
 
 ## Run on Windows
 
@@ -29,4 +29,14 @@ If you haven't created `.env` yet, copy `.env.example` to `.env` and fill in you
 
 Run `npm.cmd run check:connections` after saving. For MySQL, it signs in and reads the server version. For Ollama, it asks for the list of models and looks for yours. A service with no settings is reported as **skipped**. You can still open the app while these checks are pending.
 
-See the [project glossary](docs/glossary.md) for unfamiliar terms, [phase status and verification](docs/TASKS.md) for progress, and [project conventions](AGENTS.md) for working with the code.
+## Run tests
+
+Run the default test suite without MySQL:
+
+```powershell
+npm.cmd test
+```
+
+See the [testing guide](docs/TESTING.md) to run one test or endpoint, include MySQL, or look up what a test checks.
+
+See the [folder structure](docs/ARCHITECTURE.md#folder-structure) to find code, the [project glossary](docs/glossary.md) for unfamiliar terms, [phase status and verification](docs/TASKS.md) for progress, and [project conventions](AGENTS.md) for working with the code.

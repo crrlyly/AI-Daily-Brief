@@ -1,16 +1,26 @@
 # Database
 
-The local MySQL service answered with version **8.0.41**. Phase 1 includes a separate sign-in check that reads the server version without changing anything. The sign-in check still needs a configured account.
+The design target is MySQL 8.4 with **InnoDB**, the part of MySQL that stores the tables and supports transactions. For connection settings, see the [setup guide](../README.md#connect-mysql-and-ollama). For the tested version and migration results, see [the Phase 2.1 verification](TASKS.md#phase-21--sources-table).
 
-The design target is MySQL 8.4 with **InnoDB**, the part of MySQL that stores the tables and supports transactions. The app still needs its **schema**, or table layout, and **migrations**, or numbered SQL files that apply changes to that layout. Check what the installed server supports before choosing the version the first migration must run on.
+## Sources table
+
+[Migration 001](../db/migrations/001_create_sources.sql) creates `sources`. A **migration** is a numbered SQL file that changes the table layout. Each source row describes one place the app can look for news.
+
+| Columns | What they store |
+| --- | --- |
+| `id`, `name` | An ID MySQL assigns and a name you can read or edit. |
+| `source_type`, `location` | How to read the source and where to find it. For example, a `feed` uses a URL and a `github` source uses `owner/repo`. The table also allows `reviewed_page` for individually reviewed websites. |
+| `source_key` | A 32-byte key the app will generate from the source type and location. MySQL rejects another row with the same key. |
+| `is_preset`, `is_enabled` | Whether the source comes with the app and whether it can be used. Both default to false. |
+| `last_success_at`, `last_error`, `removed_at` | When it last worked, what went wrong most recently, and when it was removed. These start empty. Saving a removal time keeps the source row available for history. |
 
 ## Planned tables
 
 | Area | Tables and constraints |
 | --- | --- |
-| Sources and evidence | `sources`, `articles`, `article_sources`. Use unique source identities and article IDs or fingerprints (short identifiers made from content) to avoid saving duplicates. Archive removed sources and preserve where each published claim came from. |
+| Articles and evidence | `articles`, `article_sources`. Use article IDs or fingerprints (short identifiers made from content) to avoid saving duplicates. Keep track of where each published claim came from. |
 | Stories and summaries | `stories`, `story_articles`, `summary_cache`. Save summaries for reuse and match them by evidence fingerprint, model, prompt version, and schema version. |
 | Work | `generation_jobs` and per-source checkpoints (saved progress). Keep the issue date, job status, the link to any previous attempt, and which worker currently has permission to finish the job. |
 | Publication | `issues`, `issue_revisions`, `issue_stories`, `issue_citations`. Keep one issue per calendar date. Store timestamps in UTC, a shared time standard, and save each complete revision in a transaction. |
 
-A **transaction** saves a group of changes together. For example, if saving a citation fails, today's update can be rolled back and the previous issue stays readable.
+See the [publication flow](ARCHITECTURE.md#how-newsletter-generation-will-work) for how a transaction protects the published issue.

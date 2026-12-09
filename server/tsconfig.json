@@ -6,9 +6,9 @@
     "strict": true,
     "noEmitOnError": true,
     "skipLibCheck": true,
-    "rootDir": "server",
-    "outDir": "dist/server",
+    "rootDir": ".",
+    "outDir": "../dist/server",
     "types": ["node"]
   },
-  "include": ["server"]
+  "include": ["."]
 }

@@ -1,7 +1,8 @@
 # AI Daily Brief
 
+- Read the global coding style guide at `~/.codex/CODING_STYLE_GUIDE.md` for personal coding preferences. Use this file for AI Daily Brief's project conventions.
 - Work one approved phase at a time. Check [TASKS.md](docs/TASKS.md) first. Update it as checks pass or blockers appear. Get approval before starting the next phase, committing, or pushing.
-- Use TypeScript. Keep React code in `client/`, Express code in `server/`, migrations in `db/migrations/`, and automated tests in `tests/`. Create folders as real code needs them. See [ARCHITECTURE.md](docs/ARCHITECTURE.md) for the folder map.
+- Use TypeScript. Keep React code in `client/`, Express code in `server/`, migrations in `db/migrations/`, and automated tests in `tests/`. Create folders as real code needs them. See [Folder Structure](docs/ARCHITECTURE.md#folder-structure) for the folder map.
 - Express owns MySQL and remote Ollama access. Keep credentials in local environment variables, use parameterized SQL, and keep service responses and credentials out of user-visible errors. Run the app on loopback during the MVP.
 - Prefer official feeds and APIs. Review site-specific extraction before enabling it, and treat fetched content as untrusted data. Preserve citations and publish only complete, validated issues.
 - Run `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build`. Verify UI changes in a browser. Use `npm run check:connections` for live dependencies and report skipped checks.
@@ -10,8 +11,13 @@
 
 - Keep each file focused, use descriptive names, and keep imports going in one direction. Avoid circular dependencies, empty folders, and libraries or abstractions added just to fit the layout.
 - Keep frontend components focused on rendering and user interaction. Put relative `/api` requests in frontend services. Keep state local when one page owns it. Use a store for shared application state when needed and context for scoped values.
-- Define HTTP endpoints in routes and delegate request and response handling to controllers. Put business rules in services, database queries in repositories, and external integrations in clients.
-- Put concerns shared across HTTP routes in middleware. Validate inputs at boundaries with Zod. Keep background work in jobs and LLM prompt text separate from application logic.
+- Follow the responsibilities in the [folder structure](docs/ARCHITECTURE.md#folder-structure). Validate inputs at boundaries with Zod. Keep background work in jobs and LLM prompt text separate from application logic.
+
+## Backend readability
+
+- Export controller, service, and repository functions individually with clear names. For example, an Express route should import its `create` or `update` handler directly.
+- Import shared database connections and API clients from their own modules when practical. Set them up explicitly at startup so importing a route by itself can work in tests.
+- Prefer straightforward control flow and named intermediate values. Ask before using a function that builds a group of handlers, passing shared dependencies through several layers, or introducing an advanced pattern for a specific benefit.
 
 ## Documentation Writing Style
 
@@ -19,6 +25,24 @@
 - Use everyday language. Explain what each important part does, why it exists, and how it works with the rest of the app.
 - Break complex processes into short steps. Use practical examples, diagrams, or analogies when they make the explanation easier to follow.
 - Preserve requirements, security rules, commands, code examples, machine-readable frontmatter, and agent instructions.
-- Keep the docs in sync with the code and clearly mark planned work.
 
-See [README.md](README.md) for setup, [REQUIREMENTS.md](docs/REQUIREMENTS.md) for product behavior, and [ARCHITECTURE.md](docs/ARCHITECTURE.md) for boundaries and data flow. Consult [DATABASE.md](docs/DATABASE.md), [API.md](docs/API.md), or [SOURCES.md](docs/SOURCES.md) before changes in those areas. Record significant decisions and their reasons in [DECISIONS.md](docs/DECISIONS.md).
+## Documentation Maintenance
+
+- Treat each file below as the source of truth for its topic. Link to the relevant section instead of repeating large passages. Keep a short explanation when it helps the reader stay on the page.
+- Read only the documentation relevant to the current task. Update affected pages in the same change as the implementation, keep them in sync with the app, and label planned work clearly.
+- Keep explanations concise and beginner-friendly. Get approval before creating any additional documentation files.
+- Update [ARCHITECTURE.md](docs/ARCHITECTURE.md) in the same change whenever the folder structure, application architecture, component responsibilities, or data flow changes.
+
+| File | What it owns |
+| --- | --- |
+| [README.md](README.md) | How to set up, run, and connect the app. |
+| [AGENTS.md](AGENTS.md) | Project-specific instructions for agents, including when to verify work and update docs. |
+| [REQUIREMENTS.md](docs/REQUIREMENTS.md) | What users should be able to do and what belongs in the first usable version. |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Folder structure, component responsibilities, and how data moves through the app. |
+| [API.md](docs/API.md) | Which requests each endpoint accepts and what it returns. |
+| [DATABASE.md](docs/DATABASE.md) | What MySQL stores, including tables, columns, and database rules. |
+| [SOURCES.md](docs/SOURCES.md) | Which sources are supported or planned and how the app can retrieve them safely. |
+| [TESTING.md](docs/TESTING.md) | What each automated test checks and how to run it. |
+| [TASKS.md](docs/TASKS.md) | Phase progress, completed checks, and blockers. |
+| [DECISIONS.md](docs/DECISIONS.md) | Why significant design choices were made. |
+| [glossary.md](docs/glossary.md) | Plain-language definitions of project terms. |

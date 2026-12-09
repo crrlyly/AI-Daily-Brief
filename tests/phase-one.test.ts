@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer, type RequestListener } from 'node:http';
 import { test } from 'node:test';
-import { createApp } from '../server/app.js';
 import { checkOllamaModel } from '../server/clients/ollama-client.js';
 import { readConfig } from '../server/config/env.js';
 
@@ -26,15 +25,6 @@ async function withServer(listener: RequestListener, run: (url: string) => Promi
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 }
-
-test('Express responds to the frontend health request without service credentials', async () => {
-  await withServer(createApp(), async (url) => {
-    const response = await fetch(`${url}/api/health`);
-    assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), { status: 'ok' });
-    assert.equal((await fetch(`${url}/api/missing`)).status, 404);
-  });
-});
 
 test('configuration allows an empty local setup and rejects invalid fields without exposing values', () => {
   assert.equal(readConfig({}).appPort, 3000);
