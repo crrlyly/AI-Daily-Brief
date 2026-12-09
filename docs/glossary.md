@@ -19,7 +19,8 @@ Use this page when a project term is new to you. When we introduce a new concept
 
 | Term | What it means and why it helps here |
 | --- | --- |
-| **DNS lookup** | Finding the numeric network address for a website name. The RSS client checks and uses the same address to prevent DNS rebinding, where a later lookup for the same name gives a different destination. |
+| **CDATA** | An XML section that tells the reader to treat its contents as text. Some feeds wrap descriptions in CDATA, so the RSS parser reads those descriptions along with ordinary tag text. |
+| **DNS lookup** | Finding the numeric network address for a website name. For the predefined RSS feed, Node handles this as part of downloading the feed. |
 | **Evidence label** | A note about what the app could read. In the planned newsletter, labels such as *release notes*, *feed excerpt*, and *headline only* help readers tell how much supports a summary. |
 | **Large language model (LLM)** | A model that can work with text, including producing summaries. The planned generator will give an Ollama model selected source material and check its answers before publication. |
 | **Model tag** | Part of a model name used to choose a particular version or variant. For example, in `example-model:latest`, `:latest` is the tag. The Ollama check looks for the configured model. |

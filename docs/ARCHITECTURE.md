@@ -44,7 +44,7 @@ These folders exist in the current project. Add new folders when code needs them
 | `server/schemas/` | Holds Zod rules that check incoming values. |
 | `server/services/` | Applies the app's rules, such as clearing old check results when a source URL changes. |
 | `server/repositories/` | Holds SQL queries that read and write MySQL. |
-| `server/clients/` | Talks to outside services. `rss-client.ts` checks the feed, while `safe-http-client.ts` handles the secure download. The source service will later call the RSS client and use the repository to save the result. |
+| `server/clients/` | Talks to outside services. `rss-client.ts` downloads a predefined feed and turns its XML into article objects. The manual import command and article storage are planned. |
 
 ### Database, tests, and docs
 

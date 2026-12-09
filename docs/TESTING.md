@@ -102,14 +102,15 @@ These tests check internal code directly. The Ollama checks start a temporary lo
 
 File: [tests/rss-client.test.ts](../tests/rss-client.test.ts)
 
-These tests call `checkRssFeed()`, which uses the secure download client before validating the RSS. Controlled hostname lookups and HTTPS replies let the tests check both parts without a database or live feed.
+These tests call `fetchRssArticles()` with controlled fetch replies or call `parseRssArticles()` with sample XML. They require no database or live feed.
 
 | Test name | What it checks | Expected result |
 | --- | --- | --- |
-| `RSS client uses the checked IP and original hostname on both sides of a redirect` | Each hop uses its own checked address and keeps the website name for the HTTPS certificate check. | The valid feed passes, and the recorded connection options match both destinations. |
-| `RSS client blocks a private address returned for the redirect host` | The client checks where a redirect leads before it connects. | The check fails with a public-address error after only the first request. |
-| `RSS client stops after three redirects` | The client limits how many times it follows a new address. | A fourth redirect returns an error. |
-| `RSS client rejects malformed XML` | Broken tags are rejected even when the server returns HTTP 200. | The check returns an unreadable-RSS error. |
-| `RSS client rejects an XML document type declaration` | The client refuses an extra XML declaration that can refer to another file. | The check returns an unreadable-RSS error. |
+| `RSS client fetches the predefined MCP URL and disables redirects` | The client uses the exact predefined address and configures fetch to reject redirects and stop after 10 seconds. | It makes one request and returns the expected article. |
+| `RSS client rejects an unknown feed before making a request` | The caller cannot supply its own feed URL. | The client returns an error without making a network request. |
+| `RSS client reports a feed download timeout` | A request stopped by the time limit gets a clear error. | The client reports that the download timed out. |
 | `RSS client rejects a download over one MiB without a size header` | The client counts received bytes even when the reply gives no size. | The check stops with a download-limit error. |
-| `RSS client times out when the hostname lookup does not finish` | A slow hostname lookup uses the same time limit as the download. | The check times out after 10 seconds without starting an HTTPS request. |
+| `RSS parser rejects an XML document type declaration` | The parser refuses a declaration that can refer to another file. | The check returns an unreadable-RSS error. |
+| `RSS parser turns sample items into article objects` | The parser extracts article fields and handles missing optional values. | Two article objects have the expected source, titles, URLs, date, and excerpt. Missing optional values are `null`. |
+| `RSS parser skips items without a usable title or link` | Entries missing required fields or using a relative link are skipped. | The result contains only the usable article. |
+| `RSS parser throws an error for malformed sample XML` | Broken XML stops article extraction. | The parser reports that the response is unreadable RSS. |

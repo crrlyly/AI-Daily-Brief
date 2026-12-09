@@ -1,6 +1,6 @@
 # Sources
 
-Automatic collection comes later. This page records what we checked during planning and how the app should get its information. **RSS and Atom** are feeds that websites can publish to list recent posts in a format programs can read. The RSS client can check a feed directly. Calling it from the app is planned.
+Automatic collection comes later. This page records what we checked during planning and how the app gets its information. **RSS and Atom** are feeds that websites can publish to list recent posts in a format programs can read. For now, the RSS client fetches one trusted feed predefined by the backend.
 
 | Source | How we plan to use it and what we checked |
 | --- | --- |
@@ -9,12 +9,16 @@ Automatic collection comes later. This page records what we checked during plann
 | Anthropic and API changelogs | The official pages opened during planning. Before enabling collection, check each site's access rules and test the parser, the code that pulls fields such as the title and date from a page. [Anthropic](https://www.anthropic.com/news) · [Claude changelog](https://platform.claude.com/docs/en/release-notes/overview) · [OpenAI changelog](https://developers.openai.com/api/docs/changelog) |
 | GitHub | Use the official Releases API for public repositories. Enter the repository as `owner/repo`, for example `ollama/ollama`. [API documentation](https://docs.github.com/en/rest/releases/releases#list-releases) |
 
+## Reading article fields
+
+`parseRssArticles()` in [rss-client.ts](../server/clients/rss-client.ts) uses `rss-parser` to read the XML. It returns the title, URL, source, publication date, and excerpt for each usable item. Items without a title or a usable HTTP or HTTPS link are skipped. Missing excerpts and missing or unreadable dates become `null`. The parser supplies a text excerpt from the feed description. Treat it as untrusted text.
+
 ## Fetching safely
 
-The [secure download client](../server/clients/safe-http-client.ts) accepts public HTTPS URLs without sign-in details. It connects directly to a checked IP address while verifying the site's HTTPS certificate. Each redirect, which sends the client to another address, goes through the same check.
+`fetchRssArticles('mcp')` selects the exact official MCP feed URL defined in the backend. Calls supply the feed's ID. A URL from a saved source or from a caller never determines the download address.
 
-One download can take up to 10 seconds, follow up to three redirects, and read up to 1 MiB (1,048,576 bytes). The download client requests an uncompressed reply. The [RSS client](../server/clients/rss-client.ts) then reads it as UTF-8 and checks for an RSS root and one channel. It rejects document type declarations, which can refer to outside files. You can try the check again after a failure.
+Node's built-in fetch rejects redirects and gives the request and body reads one 10-second limit. The client counts bytes as they arrive and stops at 1 MiB (1,048,576 bytes). It reads the result as UTF-8 and rejects document type declarations, which can refer to outside files.
 
-Atom checks and collection come later. Extract text from HTML only through site-specific integrations we have reviewed for permitted access. See the [source API](API.md#add-or-edit-a-source) for how duplicate source configurations are handled when saving.
+Arbitrary URLs and Atom feeds are deferred. Extract text from article pages only through site-specific integrations we have reviewed for permitted access. See the [source API](API.md#add-or-edit-a-source) for how duplicate source configurations are handled when saving.
 
 For what readers should see about sources and evidence, see the [newsletter requirements](REQUIREMENTS.md#first-usable-version).

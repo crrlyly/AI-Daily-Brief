@@ -1,130 +1,133 @@
 import assert from 'node:assert/strict';
-import dns from 'node:dns/promises';
-import { EventEmitter } from 'node:events';
-import type { IncomingHttpHeaders } from 'node:http';
-import https, { type RequestOptions } from 'node:https';
-import { Readable } from 'node:stream';
-import { test, type TestContext } from 'node:test';
-import { checkRssFeed } from '../server/clients/rss-client.js';
+import { test } from 'node:test';
+import { fetchRssArticles, parseRssArticles } from '../server/clients/rss-client.js';
 
-const sampleFeed = '<rss version="2.0"><channel><title>Daily &amp; Brief</title></channel></rss>';
-const feedUrl = 'https://feed.example.test/rss.xml';
-const publicAddress = '8.8.8.8';
-const otherPublicAddress = '1.1.1.1';
+const sampleXml = `
+<rss version="2.0">
+  <channel>
+    <item><title>Tools &amp; tips</title><link>https://example.test/tools</link></item>
+  </channel>
+</rss>`;
 
-interface FeedReply {
-  statusCode: number;
-  headers?: IncomingHttpHeaders;
-  chunks?: Buffer[];
-}
+test('RSS client fetches the predefined MCP URL and disables redirects', async (context) => {
+  const retrieve = context.mock.method(globalThis, 'fetch', async () => new Response(sampleXml));
+  const timeout = context.mock.method(AbortSignal, 'timeout', () => new AbortController().signal);
 
-/**
- * Give the client controlled HTTPS replies without opening any network connections.
- *
- * @param context The test that owns the temporary replacement for HTTPS.
- * @param replies The replies to send in order, one for each request.
- * @returns The recorded HTTPS options so the test can inspect the selected IP and hostname.
- */
-function mockFeedReplies(context: TestContext, replies: FeedReply[]) {
-  const requests: RequestOptions[] = [];
-  context.mock.method(https, 'get', (options: RequestOptions, receive: (response: Readable) => void) => {
-    const reply = replies[requests.length];
-    requests.push(options);
-    assert.ok(reply, 'Unexpected HTTPS request.');
-    const response = Object.assign(Readable.from(reply.chunks ?? []), {
-      statusCode: reply.statusCode,
-      headers: reply.headers ?? {},
-    });
-    queueMicrotask(() => receive(response));
-    return new EventEmitter();
+  const articles = await fetchRssArticles('mcp');
+
+  assert.equal(retrieve.mock.callCount(), 1);
+  const [url, options] = retrieve.mock.calls[0].arguments;
+  assert.equal(url, 'https://blog.modelcontextprotocol.io/index.xml');
+  assert.equal(options?.redirect, 'error');
+  assert.equal(timeout.mock.calls[0].arguments[0], 10_000);
+  assert.equal(articles.length, 1);
+  const article = articles[0];
+  assert.equal(article.title, 'Tools & tips');
+  assert.equal(article.url, 'https://example.test/tools');
+  assert.equal(article.source, 'Model Context Protocol');
+});
+
+test('RSS client rejects an unknown feed before making a request', async (context) => {
+  const retrieve = context.mock.method(globalThis, 'fetch', async () => new Response(sampleXml));
+
+  const result = fetchRssArticles('https://example.test/unlisted.xml');
+
+  await assert.rejects(result, { message: 'Choose a predefined RSS feed.' });
+  assert.equal(retrieve.mock.callCount(), 0);
+});
+
+test('RSS client reports a feed download timeout', async (context) => {
+  const signal = AbortSignal.abort();
+  context.mock.method(AbortSignal, 'timeout', () => signal);
+  context.mock.method(globalThis, 'fetch', async (_url: string, options: RequestInit) => {
+    options.signal?.throwIfAborted();
+    return new Response(sampleXml);
   });
-  return requests;
-}
 
-test('RSS client uses the checked IP and original hostname on both sides of a redirect', async (context) => {
-  const lookup = context.mock.method(dns, 'lookup', async (hostname: string) => [
-    { address: hostname === 'feed.example.test' ? publicAddress : otherPublicAddress, family: 4 },
-  ]);
-  const requests = mockFeedReplies(context, [
-    { statusCode: 302, headers: { location: 'https://publisher.example.test/latest.xml' } },
-    { statusCode: 200, chunks: [Buffer.from(sampleFeed)] },
-  ]);
+  const result = fetchRssArticles('mcp');
 
-  await checkRssFeed(feedUrl);
-
-  assert.equal(lookup.mock.callCount(), 2);
-  assert.equal(requests.length, 2);
-  assert.equal(requests[0].hostname, publicAddress);
-  assert.equal(requests[0].servername, 'feed.example.test');
-  assert.equal(requests[0].rejectUnauthorized, true);
-  assert.equal(requests[1].hostname, otherPublicAddress);
-  assert.equal(requests[1].servername, 'publisher.example.test');
-  assert.equal(requests[1].rejectUnauthorized, true);
-});
-
-test('RSS client blocks a private address returned for the redirect host', async (context) => {
-  context.mock.method(dns, 'lookup', async (hostname: string) => [
-    { address: hostname === 'feed.example.test' ? publicAddress : '192.168.1.1', family: 4 },
-  ]);
-  const requests = mockFeedReplies(context, [
-    { statusCode: 302, headers: { location: 'https://private.example.test/feed.xml' } },
-  ]);
-
-  const result = checkRssFeed(feedUrl);
-
-  await assert.rejects(result, { message: 'The feed must use a public network address.' });
-  assert.equal(requests.length, 1);
-});
-
-test('RSS client stops after three redirects', async (context) => {
-  context.mock.method(dns, 'lookup', async () => [{ address: publicAddress, family: 4 }]);
-  const redirect = { statusCode: 302, headers: { location: '/redirect.xml' } };
-  const requests = mockFeedReplies(context, [redirect, redirect, redirect, redirect]);
-
-  const result = checkRssFeed(feedUrl);
-
-  await assert.rejects(result, { message: 'The feed redirected too many times.' });
-  assert.equal(requests.length, 4);
-});
-
-test('RSS client rejects malformed XML', async (context) => {
-  context.mock.method(dns, 'lookup', async () => [{ address: publicAddress, family: 4 }]);
-  const invalidFeed = '<rss><channel></rss>';
-  mockFeedReplies(context, [{ statusCode: 200, chunks: [Buffer.from(invalidFeed)] }]);
-
-  const result = checkRssFeed(feedUrl);
-
-  await assert.rejects(result, { message: 'The response is not readable RSS XML.' });
-});
-
-test('RSS client rejects an XML document type declaration', async (context) => {
-  context.mock.method(dns, 'lookup', async () => [{ address: publicAddress, family: 4 }]);
-  const feedWithDocumentType = '<!DOCTYPE rss>' + sampleFeed;
-  mockFeedReplies(context, [{ statusCode: 200, chunks: [Buffer.from(feedWithDocumentType)] }]);
-
-  const result = checkRssFeed(feedUrl);
-
-  await assert.rejects(result, { message: 'The response is not readable RSS XML.' });
+  await assert.rejects(result, { message: 'The feed download timed out.' });
 });
 
 test('RSS client rejects a download over one MiB without a size header', async (context) => {
-  context.mock.method(dns, 'lookup', async () => [{ address: publicAddress, family: 4 }]);
-  const oneMiB = Buffer.alloc(1024 * 1024);
-  mockFeedReplies(context, [{ statusCode: 200, chunks: [oneMiB, Buffer.from('x')] }]);
+  const oversizedBody = Buffer.alloc(1024 * 1024 + 1);
+  context.mock.method(globalThis, 'fetch', async () => new Response(oversizedBody));
 
-  const result = checkRssFeed(feedUrl);
+  const result = fetchRssArticles('mcp');
 
   await assert.rejects(result, { message: 'The feed exceeds the 1 MiB download limit.' });
 });
 
-test('RSS client times out when the hostname lookup does not finish', async (context) => {
-  context.mock.timers.enable({ apis: ['setTimeout'] });
-  context.mock.method(dns, 'lookup', () => new Promise(() => {}));
-  const requests = mockFeedReplies(context, []);
+test('RSS parser rejects an XML document type declaration', async () => {
+  const xml = '<!DOCTYPE rss>' + sampleXml;
 
-  const result = checkRssFeed(feedUrl);
-  context.mock.timers.tick(10_000);
+  const result = parseRssArticles(Buffer.from(xml), 'Example Publisher');
 
-  await assert.rejects(result, { message: 'The feed download timed out.' });
-  assert.equal(requests.length, 0);
+  await assert.rejects(result, { message: 'The response is not readable RSS XML.' });
+});
+
+test('RSS parser turns sample items into article objects', async () => {
+  const xml = `
+<rss version="2.0">
+  <channel>
+    <title>Example Feed</title>
+    <item>
+      <title>  Tools &amp; tips  </title>
+      <link>https://example.test/tools</link>
+      <pubDate>Wed, 09 Dec 2026 14:00:00 GMT</pubDate>
+      <description><![CDATA[Three tips for developers.]]></description>
+    </item>
+    <item>
+      <title>Release notes</title>
+      <link>https://example.test/releases</link>
+    </item>
+  </channel>
+</rss>`;
+  const source = 'Example Publisher';
+
+  const articles = await parseRssArticles(Buffer.from(xml), source);
+
+  assert.equal(articles.length, 2);
+
+  const first = articles[0];
+  assert.equal(first.title, 'Tools & tips');
+  assert.equal(first.url, 'https://example.test/tools');
+  assert.equal(first.source, source);
+  assert.equal(first.publishedAt, '2026-12-09T14:00:00.000Z');
+  assert.equal(first.excerpt, 'Three tips for developers.');
+
+  const second = articles[1];
+  assert.equal(second.title, 'Release notes');
+  assert.equal(second.url, 'https://example.test/releases');
+  assert.equal(second.source, source);
+  assert.equal(second.publishedAt, null);
+  assert.equal(second.excerpt, null);
+});
+
+test('RSS parser skips items without a usable title or link', async () => {
+  const xml = `
+<rss version="2.0">
+  <channel>
+    <item><link>https://example.test/untitled</link></item>
+    <item><title>Missing link</title></item>
+    <item><title>Unusable link</title><link>/relative</link></item>
+    <item><title>Keep this</title><link>https://example.test/keep</link></item>
+  </channel>
+</rss>`;
+
+  const articles = await parseRssArticles(Buffer.from(xml), 'Example Publisher');
+
+  assert.equal(articles.length, 1);
+  const article = articles[0];
+  assert.equal(article.title, 'Keep this');
+  assert.equal(article.url, 'https://example.test/keep');
+});
+
+test('RSS parser throws an error for malformed sample XML', async () => {
+  const xml = '<rss><channel><item><title>Broken</rss>';
+
+  await assert.rejects(
+    parseRssArticles(Buffer.from(xml), 'Example Publisher'),
+    { message: 'The response is not readable RSS XML.' },
+  );
 });
