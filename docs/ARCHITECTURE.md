@@ -11,6 +11,8 @@ Architecture describes how the pieces of the app work together and where each jo
 
 ## Follow a request
 
+For a standalone feed check, `rss-client.ts` asks `safe-http-client.ts` to download from a checked public HTTPS address. The RSS client then validates the XML. A later task will connect the source service to this check. See [feed safeguards](SOURCES.md#fetching-safely).
+
 When you open the app, the connection screen asks for `/api/health`. In development, Vite acts as a **proxy** and forwards that request to Express. In the built app, Express handles it directly. Both setups let React use the same path.
 
 The command-line connection check uses the same validated server settings as the app. When the backend client asks Ollama for its model list, it sets a time limit and retries once for temporary connection or server errors. It checks that the response has the expected structure. It rejects redirects, which are instructions to use another address, so credentials stay with the configured host.

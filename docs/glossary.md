@@ -20,12 +20,14 @@ Use this page when a project term is new to you. When we introduce a new concept
 | Term | What it means and why it helps here |
 | --- | --- |
 | **Evidence label** | A note about what the app could read. In the planned newsletter, labels such as *release notes*, *feed excerpt*, and *headline only* help readers tell how much supports a summary. |
+| **DNS lookup** | Finding the numeric network address for a website name. The RSS client checks and uses the same address to prevent DNS rebinding, where a later lookup for the same name gives a different destination. |
 | **Large language model (LLM)** | A model that can work with text, including producing summaries. The planned generator will give an Ollama model selected source material and check its answers before publication. |
 | **Model tag** | Part of a model name used to choose a particular version or variant. For example, in `example-model:latest`, `:latest` is the tag. The Ollama check looks for the configured model. |
 | **Primary source** | Information from the person or organization that made the announcement. A tool's official release notes can provide direct evidence for a newsletter story. |
 | **Prompt** | Instructions and information sent to a model. We plan to keep newsletter prompts separate from app code so the instructions can be reviewed and updated in one place. |
 | **RSS and Atom** | Standard web feeds that list recent posts in a form programs can read. The app will use feeds where available instead of building a custom way to read each site. |
 | **Timeout and retry** | A timeout stops waiting after a set time. A retry makes another attempt after a temporary problem. The Ollama model check uses a timeout and retries once for temporary connection or server errors. |
+| **XML parser** | Code that reads tags in an XML document and spots broken structure. The RSS client uses one to read a feed and check for the expected tags. |
 
 ## Saving work and publishing issues
 

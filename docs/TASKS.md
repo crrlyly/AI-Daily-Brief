@@ -18,6 +18,12 @@ This checklist shows what has been verified, what still needs setup, and which p
 - [ ] Check that the app can sign in to MySQL after setting an existing database and dedicated account in `.env`.
 - [ ] Check the real Ollama model after setting the remote URL, model name, and any required credentials locally.
 
+## Phase 2.3 — Test a saved RSS feed
+
+- [x] Task 1. Build the RSS client with public HTTPS address checks and download limits. An earlier live check of the official MCP feed passed.
+- [x] Task 1 follow-up. Split the secure download from RSS parsing. Run the seven focused tests with `node --import tsx --test tests/rss-client.test.ts`.
+- [ ] Task 2. Add repository functions to save feed check results. Awaiting approval.
+
 ## Later phases — Awaiting approval
 
 - **Phase 2.** Add SQL migrations to create the tables. Build ways to test, manage, and retrieve sources.

@@ -1,6 +1,6 @@
 # Sources
 
-Automatic collection comes later. This page records what we checked during planning and how the app should get its information. **RSS and Atom** are feeds that websites can publish to list recent posts in a format programs can read.
+Automatic collection comes later. This page records what we checked during planning and how the app should get its information. **RSS and Atom** are feeds that websites can publish to list recent posts in a format programs can read. The RSS client can check a feed directly. Calling it from the app is planned.
 
 | Source | How we plan to use it and what we checked |
 | --- | --- |
@@ -11,7 +11,10 @@ Automatic collection comes later. This page records what we checked during plann
 
 ## Fetching safely
 
-- Accept custom RSS and Atom feeds over public HTTPS. Check the actual destination and recheck each redirect, when a server sends us to another address. This prevents a feed URL from sending the app to a private service.
-- Limit response size, waiting time, and retries. Reject invalid feeds and duplicate source configurations.
-- Disable external XML entities so reading a feed cannot cause the XML parser to load other files or URLs. Extract text from HTML only through site-specific integrations we have reviewed for permitted access.
-- Report unavailable sources. Label the evidence for each story so a reader can tell whether the summary came from article text, release notes, a feed excerpt, or only a headline.
+The [secure download client](../server/clients/safe-http-client.ts) accepts public HTTPS URLs without sign-in details. It connects directly to a checked IP address while verifying the site's HTTPS certificate. Each redirect, which sends the client to another address, goes through the same check.
+
+One download can take up to 10 seconds, follow up to three redirects, and read up to 1 MiB (1,048,576 bytes). The download client requests an uncompressed reply. The [RSS client](../server/clients/rss-client.ts) then reads it as UTF-8 and checks for an RSS root and one channel. It rejects document type declarations, which can refer to outside files. You can try the check again after a failure.
+
+Atom checks and collection come later. Reject invalid feeds and duplicate source configurations. Extract text from HTML only through site-specific integrations we have reviewed for permitted access.
+
+Report unavailable sources. Label the evidence for each story so a reader can tell whether the summary came from article text, release notes, a feed excerpt, or only a headline.
