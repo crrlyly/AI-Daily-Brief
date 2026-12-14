@@ -6,6 +6,8 @@ Database tests load `tests/helpers/test-environment.ts` before the shared pool. 
 
 ## Run the tests
 
+The browser preview was manually checked at desktop and mobile sizes. Opening the page automatically requested today without a date in the request body and displayed the real empty-day message. A real December 10 request displayed two summaries from saved articles through Express and remote Ollama. The loading state disabled the form. A day with no articles showed the server's message. A simulated HTTP 500 displayed an error, kept the previous preview, and allowed a successful retry. Original source links were preserved. These are manual checks, separate from the automated tests below.
+
 Open PowerShell in the project root with the project's npm dependencies installed.
 
 ```powershell

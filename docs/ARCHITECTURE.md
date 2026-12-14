@@ -4,14 +4,16 @@ Architecture describes how the pieces of the app work together and where each jo
 
 | Component | Responsibility |
 | --- | --- |
-| React and Vite | React draws the current connection screen and will draw Today, Archive, and Sources. Vite runs the browser code during development and packages it for the built app. React uses paths such as `/api/health` without spelling out a host or port. |
+| React and Vite | React draws the summary date form and article cards. Vite runs the browser code during development and packages it for the built app. |
 | Express | Express answers the browser, reads server settings, and talks to MySQL and Ollama. It listens on the loopback address `127.0.0.1`, which is reachable from the same computer. In the built app it also sends the browser files. It will run newsletter jobs in the background in a later phase. |
 | MySQL | Stores source settings. Migration 002 adds article storage. Later it will store job progress, summaries, and published issues. The connection command checks access and reads the server version. |
 | Remote Ollama | Runs the AI model on another computer. Express can check model availability and request a Today summary preview. |
 
 ## Follow a request
 
-When you open the app, the connection screen calls the frontend health service, which asks for `/api/health`. In development, Vite acts as a **proxy** and forwards that request to Express. In the built app, Express handles it directly. Both setups let React use the same path. On the server, `health-routes.ts` sends the request to `health-controller.ts`, which replies.
+When you open the app, `client/main.tsx` renders `SummaryPreviewPage`. A mount effect loads today automatically and cancels its request when cleaned up. Submitting its date form calls `generateSummaryPreview()` in `client/services/summary-service.ts`, which sends a relative `POST /api/summaries/preview` request. The page displays each entry in `sources` with its own summary, coverage label, publisher, and link. Local React state holds the date, preview, loading flag, and error. A failure keeps the previous preview visible.
+
+For API requests, Vite acts as a **proxy**, forwarding relative `/api` paths to Express during development. It preserves the original Host header so Express can check the browser's Origin against it. In the built app, Express handles those paths directly. Ollama credentials and requests stay in Express.
 
 The command-line connection check in `server/check-connections.ts` uses the same environment settings as the app. It reads the MySQL version and asks Ollama for its model list with `GET /api/tags`. The Ollama client sets a time limit, retries once for temporary connection or server errors, and checks that the response has the expected structure. It rejects redirects, which are instructions to use another address, so credentials stay with the configured host.
 
@@ -39,7 +41,7 @@ These folders exist in the current project. Add new folders when code needs them
 | Folder | What it does |
 | --- | --- |
 | `client/` | Holds the React app. `main.tsx` starts React and loads the shared CSS. |
-| `client/pages/` | Holds full screens. The connection page manages and displays its own status. |
+| `client/pages/` | Holds full screens. The summary preview page owns the date form, request status, and article cards. |
 | `client/services/` | Sends requests to Express. The health service checks whether the server can answer. |
 | `client/styles/` | Holds CSS shared by the browser app. |
 | `server/` | `index.ts` starts Express and `app.ts` wires up routes and built browser files. `tsconfig.json` controls how TypeScript checks server files. |

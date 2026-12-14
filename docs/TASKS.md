@@ -49,7 +49,11 @@ Review and approve each task before implementation. Start with one feed and one 
    - **Optional preview date.** A JSON `date` selects a saved calendar day in the newsletter time zone. Omitting it keeps today as the default.
    - **Neutral summaries.** Verified both saved December 10 articles with remote Ollama. The preview distinguished streaming from batch transcription and reported the six-species scope of AlphaFold Kinome. All 39 tests, lint, type checking, and the build passed.
 
-**Summary Phase 2 implemented:** Reject previews containing twelve consecutive words copied from an article. Compare case and punctuation consistently. This Week and the browser UI await approval.
+**Summary Phase 2 implemented:** Reject previews containing twelve consecutive words copied from an article. Compare case and punctuation consistently. This Week awaits approval.
+
+**Browser preview Step 1 complete:** Built the date form and two sample article cards, with date changes updating the heading locally. Verified desktop and mobile layouts, date changes, an empty date, original link destinations, and zero API requests. Lint, type checking, and the build passed. Step 2 below replaces the samples.
+
+**Browser preview Step 2 complete:** Replaced sample data with the existing Express preview endpoint through a frontend service. Added loading, empty-day, and error messages. Verified real December 10 summaries from the app database and remote Ollama, a real empty day, simulated failure and recovery, original links, and mobile layout. Preserved the browser Host header in Vite's proxy so local-request checks work. All 41 tests passed against the separate MySQL database, as did lint, type checking, and the build. Stop after this step for review.
 
 The preview controller uses one catch block for unexpected failures, logs the error in the server terminal, and checks Ollama configuration before querying MySQL. The optional test date remains supported.
 
@@ -64,3 +68,7 @@ The preview controller uses one catch block for unexpected failures, logs the er
 - Atom, GitHub retrieval, article-page extraction beyond the two reviewed Google sites, and grouping coverage of the same story across different article URLs.
 - Scheduled jobs, retries that resume work, summary caching, daily issue revisions, and the Today and Archive screens.
 - Broader edge-case coverage, performance tuning, and production infrastructure.
+
+- Added a mount effect to load today automatically. Verified the initial empty-date request and empty-day message in the browser. Lint, type checking, and the build passed.
+
+- The preview date field now starts with today in the browser’s local time zone. Type checking passed.

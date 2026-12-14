@@ -1,6 +1,6 @@
 # AI Daily Brief
 
-A local web app for short AI news briefs aimed at software developers. The current screen checks whether the browser can reach Express. The API supports adding and editing sources. Newsletter generation comes later.
+A local web app for short AI news briefs aimed at software developers. The browser can generate real summary previews from saved articles. The API also supports source editing and summary previews through PowerShell.
 
 ## Run on Windows
 
@@ -11,7 +11,9 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-`npm.cmd ci` installs the package versions recorded in `package-lock.json`. `npm.cmd run dev` starts both React and Express. Open [the local app](http://127.0.0.1:5173). The message **Connected to the app server** confirms that React can reach Express. Press Ctrl+C to stop both.
+`npm.cmd ci` installs the package versions recorded in `package-lock.json`. `npm.cmd run dev` starts both React and Express. Open [the local app](http://127.0.0.1:5173). The page loads today automatically in the configured newsletter time zone. Choose a date and click **Generate preview** to request another day. The page shows loading, error, and empty-day messages. Press Ctrl+C to stop both.
+
+For real summaries, configure MySQL and Ollama below and import articles first. To try the saved December 10 announcements, enter `12/10/2026` in the date field.
 
 To try the built version, run `npm.cmd run build`, then `npm.cmd start`, and open [port 3000](http://127.0.0.1:3000). In this mode, Express also serves the browser files.
 
