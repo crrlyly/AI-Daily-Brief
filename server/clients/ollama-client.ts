@@ -7,6 +7,22 @@ const modelList = z.object({
 });
 
 const transientStatuses = new Set([408, 500, 502, 503, 504]);
+const chatReply = z.object({ message: z.object({ content: z.string().trim().min(1) }) });
+
+/**
+ * Build the headers used to send requests to the configured Ollama server.
+ *
+ * @param config The optional authentication settings.
+ * @returns Headers with the token only when one was configured.
+ */
+function ollamaHeaders(config: OllamaConfig) {
+  const headers = new Headers({ Accept: 'application/json' });
+  if (config.authToken) {
+    const name = config.authHeader ?? 'Authorization';
+    headers.set(name, name.toLowerCase() === 'authorization' ? `Bearer ${config.authToken}` : config.authToken);
+  }
+  return headers;
+}
 
 /**
  * Ask the remote Ollama server for its model list and retry once on a temporary failure.
@@ -16,11 +32,7 @@ const transientStatuses = new Set([408, 500, 502, 503, 504]);
  * The promise rejects if the request fails or the reply cannot be read as JSON.
  */
 async function getModelList(config: OllamaConfig): Promise<unknown> {
-  const headers = new Headers({ Accept: 'application/json' });
-  if (config.authToken) {
-    const name = config.authHeader ?? 'Authorization';
-    headers.set(name, name.toLowerCase() === 'authorization' ? `Bearer ${config.authToken}` : config.authToken);
-  }
+  const headers = ollamaHeaders(config);
 
   // Give each attempt its own time limit so a timed-out first try can be retried.
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -84,4 +96,38 @@ export async function checkOllamaModel(config: OllamaConfig) {
   if (!result.data.models.some(({ name }) => name === config.model || name === defaultTag)) {
     throw new Error('The configured model is not listed by Ollama.');
   }
+}
+
+/**
+ * Send a prompt to Ollama and wait for one complete text reply.
+ *
+ * @param config The server, model, authentication, and timeout settings.
+ * @param instructions The rules for writing the summary.
+ * @param input The article titles and body text to summarize.
+ * @param format The JSON schema that tells Ollama how to structure its reply.
+ * @returns The reply text. Rejects if Ollama fails or the reply is missing text.
+ */
+export async function requestSummary(config: OllamaConfig, instructions: string, input: string, format: object) {
+  const headers = ollamaHeaders(config);
+  headers.set('Content-Type', 'application/json');
+  const response = await fetch(`${config.apiUrl}/chat`, {
+    method: 'POST',
+    headers,
+    signal: AbortSignal.timeout(config.timeoutMs),
+    redirect: 'error',
+    body: JSON.stringify({
+      model: config.model,
+      stream: false,
+      format,
+      messages: [
+        { role: 'system', content: instructions },
+        { role: 'user', content: input },
+      ],
+    }),
+  });
+  if (!response.ok) throw new Error('Ollama could not generate a summary.');
+
+  const reply = await response.json();
+  const result = chatReply.parse(reply);
+  return result.message.content;
 }

@@ -2,6 +2,8 @@
 
 This guide lists what the automated tests check and what each one expects. The API tests start their own temporary Express server. The **Needs** column shows when a test also needs a separate MySQL database. The suite uses a local stand-in for Ollama and makes no calls to remote services.
 
+Database tests load `tests/helpers/test-environment.ts` before the shared pool. It rejects a test database name matching the app database and selects the test database for that test process. Setup also checks `SELECT DATABASE()` before writing fixtures. Database-unavailable tests simulate failed pool calls, and cleanup closes the pool with `db.end()`.
+
 ## Run the tests
 
 Open PowerShell in the project root with the project's npm dependencies installed.
@@ -26,7 +28,7 @@ node --import tsx --test --test-name-pattern="rejects an HTTP feed URL" tests/so
 
 ### Include the MySQL tests
 
-1. Create a separate MySQL database for tests. In MySQL Workbench, select it and run [migration 001](../db/migrations/001_create_sources.sql), the SQL file that creates the `sources` table.
+1. Create a separate MySQL database for tests. In MySQL Workbench, select it and run [migration 001](../db/migrations/001_create_sources.sql), [migration 002](../db/migrations/002_create_articles.sql), and [migration 003](../db/migrations/003_add_article_body.sql) in order.
 2. In your local `.env`, use `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, and `MYSQL_PASSWORD` for an account that can read, insert, update, and delete rows in the test database. Keep `MYSQL_DATABASE` set to the regular app database. Use [the settings template](../.env.example) for the variable names.
 3. Set `MYSQL_TEST_DATABASE` to the separate database name and run the suite:
 
@@ -94,7 +96,7 @@ These tests check internal code directly. The Ollama checks start a temporary lo
 
 | Test name | What it checks | Expected result | Needs |
 | --- | --- | --- | --- |
-| `configuration allows an empty local setup and rejects invalid fields without exposing values` | Empty settings get defaults. Invalid settings report the field that needs attention. | An empty setup uses port `3000` and leaves Ollama unconfigured. Invalid settings are rejected, and the URL error omits the sample password. | No database or external service |
+| `configuration reads environment settings with defaults and optional Ollama` | Reads supplied settings, applies defaults, and leaves Ollama unconfigured when settings are incomplete. | Supplied ports and time zone are returned. A numeric typo falls back to the default. | No database or external service |
 | `Ollama uses the configured API prefix and optional authentication` | The model check uses the configured path and sends a custom authentication header. | The stand-in accepts the request at `/proxy/api/tags`. The listed model passes and a missing model is rejected. | Local stand-in only |
 | `Ollama bounds retries and rejects invalid responses and timeouts` | The model check handles a temporary failure, a broken reply, and a server that never answers. | It retries once after a `503` and rejects the second reply as invalid. A request that never gets a reply times out. | Local stand-in only |
 
@@ -106,11 +108,43 @@ These tests call `fetchRssArticles()` with controlled fetch replies or call `par
 
 | Test name | What it checks | Expected result |
 | --- | --- | --- |
-| `RSS client fetches the predefined MCP URL and disables redirects` | The client uses the exact predefined address and configures fetch to reject redirects and stop after 10 seconds. | It makes one request and returns the expected article. |
+| `RSS client fetches the predefined MCP URL with a ten-second timeout` | The client uses the predefined address and passes a 10-second timeout to fetch. | It makes one request and returns the expected article. |
 | `RSS client rejects an unknown feed before making a request` | The caller cannot supply its own feed URL. | The client returns an error without making a network request. |
-| `RSS client reports a feed download timeout` | A request stopped by the time limit gets a clear error. | The client reports that the download timed out. |
-| `RSS client rejects a download over one MiB without a size header` | The client counts received bytes even when the reply gives no size. | The check stops with a download-limit error. |
-| `RSS parser rejects an XML document type declaration` | The parser refuses a declaration that can refer to another file. | The check returns an unreadable-RSS error. |
+| `RSS client passes through a feed download timeout` | The caller can tell when fetch timed out. | The result rejects with a timeout error. |
+| `RSS client rejects feed text over the size limit` | The client checks the text length before parsing it. | The result rejects when the text exceeds the limit. |
+| `RSS client reports an unsuccessful HTTP status` | The client checks the server's HTTP status before reading the feed. | A `503` reply produces an error with that status. |
 | `RSS parser turns sample items into article objects` | The parser extracts article fields and handles missing optional values. | Two article objects have the expected source, titles, URLs, date, and excerpt. Missing optional values are `null`. |
-| `RSS parser skips items without a usable title or link` | Entries missing required fields or using a relative link are skipped. | The result contains only the usable article. |
-| `RSS parser throws an error for malformed sample XML` | Broken XML stops article extraction. | The parser reports that the response is unreadable RSS. |
+| `RSS parser skips items without a usable title or link` | Entries missing required fields or using a relative or non-web link are skipped. | The result contains only the usable article. |
+| `RSS parser throws an error for malformed sample XML` | Broken XML stops article extraction. | The parser's error reaches the caller. |
+
+## Article storage
+
+File: [tests/article-repository.test.ts](../tests/article-repository.test.ts)
+
+| Test name | What it checks | Expected result | Needs |
+| --- | --- | --- | --- |
+| `saving the same RSS article twice keeps one row and fills in a missing feed body` | The repository imports the same URL again when a body becomes available. | MySQL keeps one row with the original fields and fills in the missing body. | MySQL |
+
+## Summaries
+
+The existing preview test file also covers two copying checks. These use simulated Ollama replies and need no database or external service.
+
+| Test | What it verifies | Expected result |
+| --- | --- | --- |
+| Preview rejects twelve consecutive copied words | Copying is caught despite case and punctuation differences. | The preview fails with a copied-passage error. |
+| Preview accepts a summary rewritten in different words | A paraphrase passes the check. | The preview contains the rewritten summary. |
+
+### POST /api/summaries/preview
+
+File [tests/summaries/summaries.preview.test.ts](../tests/summaries/summaries.preview.test.ts)
+
+The two endpoint tests use the separate MySQL test database and a stand-in reply for Ollama. The preview only reads articles. Test cleanup removes the sample rows. The service tests below use sample text and require no database or internet connection.
+
+| Test | What it checks | Expected result |
+| --- | --- | --- |
+| `Today includes articles from local midnight up to the next local midnight` | Checks both New York midnight boundaries and leaves out undated articles. | HTTP 200. Ollama receives the two articles within the day, and Express returns the summary with their original links. |
+| `Today returns an empty preview without calling Ollama when the date has no articles` | Checks a day with no saved articles. | HTTP 200 with a message, no summary or links, and zero Ollama calls. |
+| `Today uses feed text first, reads a reviewed page, and labels an unavailable page` | Uses sample transcription and AlphaFold content and an unavailable page. | Feed body avoids a page request, the reviewed page supplies text, the preview joins the release and availability sentences, and the unavailable link is labeled **Headline only**. |
+| `Today shows a message when the model skips every article` | Ollama finds no concrete developer update. | The preview says **No developer-relevant updates today**. |
+| `Preview accepts a past date in the configured time zone` | A December 11 UTC timestamp belongs to December 10 in New York. Requires the separate MySQL database. | The December 10 request includes the article and labels the requested date. |
+| `Preview rejects an impossible calendar date` | Sends February 30. Requires no database or external service. | HTTP 400 with a date-format message. |

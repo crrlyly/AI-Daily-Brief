@@ -14,11 +14,17 @@ The design target is MySQL 8.4 with **InnoDB**, the part of MySQL that stores th
 | `is_preset`, `is_enabled` | Whether the source comes with the app and whether it can be used. Both default to false. |
 | `last_success_at`, `last_error`, `removed_at` | When it last worked, what went wrong most recently, and when it was removed. These start empty. Saving a removal time keeps the source row available for history. |
 
+## Articles table
+
+[Migration 002](../db/migrations/002_create_articles.sql) creates `articles`. Each row stores the title, URL, source name, and optional publication time and excerpt. Publication times are stored in UTC. [Migration 003](../db/migrations/003_add_article_body.sql) adds an optional `body` for readable text supplied by the feed. Existing rows keep their data, and reimporting can fill in an empty body.
+
+[`saveArticle()`](../server/repositories/article-repository.ts) removes the part after `#` from the URL and makes a short, repeatable key from the result. MySQL allows only one row per key. The function returns `true` for a new row and `false` for a duplicate, so the import command can count both. A duplicate keeps the original row.
+
 ## Planned tables
 
 | Area | Tables and constraints |
 | --- | --- |
-| Articles and evidence | `articles`, `article_sources`. Use article IDs or fingerprints (short identifiers made from content) to avoid saving duplicates. Keep track of where each published claim came from. |
+| Article evidence | `article_sources` can track additional sources and where each published claim came from. |
 | Stories and summaries | `stories`, `story_articles`, `summary_cache`. Save summaries for reuse and match them by evidence fingerprint, model, prompt version, and schema version. |
 | Work | `generation_jobs` and per-source checkpoints (saved progress). Keep the issue date, job status, the link to any previous attempt, and which worker currently has permission to finish the job. |
 | Publication | `issues`, `issue_revisions`, `issue_stories`, `issue_citations`. Keep one issue per calendar date. Store timestamps in UTC, a shared time standard, and save each complete revision in a transaction. |

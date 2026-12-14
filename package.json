@@ -11,6 +11,7 @@
     "dev:api": "node --env-file-if-exists=.env --import tsx --watch server/index.ts",
     "dev:web": "vite",
     "check:connections": "node --env-file-if-exists=.env --import tsx server/check-connections.ts",
+    "import:articles": "node --env-file-if-exists=.env --import tsx server/import-articles.ts",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json && tsc -p server/tsconfig.json --noEmit",
     "test": "node --import tsx --test \"tests/**/*.test.ts\"",

@@ -6,14 +6,18 @@ Architecture describes how the pieces of the app work together and where each jo
 | --- | --- |
 | React and Vite | React draws the current connection screen and will draw Today, Archive, and Sources. Vite runs the browser code during development and packages it for the built app. React uses paths such as `/api/health` without spelling out a host or port. |
 | Express | Express answers the browser, reads server settings, and talks to MySQL and Ollama. It listens on the loopback address `127.0.0.1`, which is reachable from the same computer. In the built app it also sends the browser files. It will run newsletter jobs in the background in a later phase. |
-| MySQL | Stores source settings. It will also store articles, job progress, summaries, and published issues. The connection command checks access and reads the server version. |
-| Remote Ollama | Runs the AI model on another computer. Phase 1 can check whether the configured model is available. Later, Express will ask it to summarize supplied evidence and validate the response before publishing. |
+| MySQL | Stores source settings. Migration 002 adds article storage. Later it will store job progress, summaries, and published issues. The connection command checks access and reads the server version. |
+| Remote Ollama | Runs the AI model on another computer. Express can check model availability and request a Today summary preview. |
 
 ## Follow a request
 
 When you open the app, the connection screen calls the frontend health service, which asks for `/api/health`. In development, Vite acts as a **proxy** and forwards that request to Express. In the built app, Express handles it directly. Both setups let React use the same path. On the server, `health-routes.ts` sends the request to `health-controller.ts`, which replies.
 
-The command-line connection check in `server/check-connections.ts` uses the same validated settings as the app. It reads the MySQL version and asks Ollama for its model list with `GET /api/tags`. The Ollama client sets a time limit, retries once for temporary connection or server errors, and checks that the response has the expected structure. It rejects redirects, which are instructions to use another address, so credentials stay with the configured host.
+The command-line connection check in `server/check-connections.ts` uses the same environment settings as the app. It reads the MySQL version and asks Ollama for its model list with `GET /api/tags`. The Ollama client sets a time limit, retries once for temporary connection or server errors, and checks that the response has the expected structure. It rejects redirects, which are instructions to use another address, so credentials stay with the configured host.
+
+The [manual import](../README.md#import-articles) runs `server/import-articles.ts`. It gets articles for the selected predefined feed from the RSS client, passes each one to the repository, and closes the MySQL connections when it finishes. MCP is the default.
+
+The [Today preview](API.md#preview-todays-summary) reads articles in the newsletter's local calendar day. It uses saved feed text first and tries a reviewed publisher page if the body is missing. Ollama uses that text to write short summaries and can skip articles without a concrete developer update. Express joins the summary sentences, attaches saved links and coverage labels, and returns the preview without writing to MySQL.
 
 ## How newsletter generation will work
 
@@ -25,6 +29,8 @@ The command-line connection check in `server/check-connections.ts` uses the same
 The job will run in Express and save its progress in MySQL. It can call backend services directly. Keep the instructions sent to the model in separate prompt files. A **job lease** is a time-limited claim on the work. It prevents overlapping work and keeps an interrupted job from publishing after another worker takes over. A future scheduler can start the same job automatically.
 
 ## Folder Structure
+
+The preview controller validates an optional JSON date through `server/schemas/summary-schema.ts`. The service filters saved publication times by that calendar day in the configured time zone. It sends the publisher, title, and up to 12,000 characters of article text to Ollama, keeping room for availability details near the end.
 
 These folders exist in the current project. Add new folders when code needs them. Keep small helpers, types, and fixed values near the code that uses them until several files need to share them.
 
@@ -44,7 +50,9 @@ These folders exist in the current project. Add new folders when code needs them
 | `server/schemas/` | Holds Zod rules that check incoming values. |
 | `server/services/` | Applies the app's rules, such as clearing old check results when a source URL changes. |
 | `server/repositories/` | Holds SQL queries that read and write MySQL. |
-| `server/clients/` | Talks to outside services. `rss-client.ts` downloads a predefined feed and turns its XML into article objects. The manual import command and article storage are planned. |
+| `server/clients/` | Talks to outside services. `rss-client.ts` downloads a predefined feed and turns its XML into article objects. |
+| `server/helpers/` | Holds small shared functions, such as turning article HTML into readable text. |
+| `server/prompts/` | Holds instructions the server sends to a model, such as how to write a Today summary. |
 
 ### Database, tests, and docs
 
@@ -73,4 +81,4 @@ See the [testing guide](TESTING.md) for what each test checks and how to run it.
 
 `server/routes/source-routes.ts` imports the `create` and `update` controller functions by name. The controller checks the incoming request and calls the source service. The service applies the source rules, and the repository runs the SQL. If a source request fails, `server/middleware/source-error-handler.ts` sends the error reply shared by both routes.
 
-`server/index.ts` sets up one MySQL connection pool at startup when a database user is configured. A pool is a group of connections the app can reuse. Source code gets that pool from `server/config/database.ts` as needed. The health route can answer without MySQL. A valid source write returns HTTP 503 if the database is unavailable.
+Repositories import the shared `db` pool from `server/config/database.ts`. The pool reads the existing `MYSQL_*` settings through `readConfig()` and opens connections when a query runs. Importing a route and using the health endpoint works without a MySQL connection. Source writes return 503 if MySQL is unavailable. Source edits use a transaction within `editSource()` so reading and updating the source stay together.

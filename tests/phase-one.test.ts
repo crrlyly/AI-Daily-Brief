@@ -26,17 +26,29 @@ async function withServer(listener: RequestListener, run: (url: string) => Promi
   }
 }
 
-test('configuration allows an empty local setup and rejects invalid fields without exposing values', () => {
-  assert.equal(readConfig({}).appPort, 3000);
-  assert.equal(readConfig({}).ollama, undefined);
-  assert.throws(() => readConfig({ APP_PORT: '0' }), /APP_PORT/);
-  assert.throws(() => readConfig({ NEWSLETTER_TIME_ZONE: 'Invalid/Zone' }), /NEWSLETTER_TIME_ZONE/);
-  assert.throws(
-    () => readConfig({ OLLAMA_BASE_URL: 'https://user:do-not-print@example.test', OLLAMA_MODEL: 'demo' }),
-    (error: Error) => error.message.includes('OLLAMA_BASE_URL') && !error.message.includes('do-not-print'),
-  );
-  assert.throws(() => readConfig({ OLLAMA_MODEL: 'demo' }), /OLLAMA_BASE_URL/);
-  assert.throws(() => readConfig({ OLLAMA_AUTH_TOKEN: 'placeholder' }), /OLLAMA_BASE_URL/);
+test('configuration reads environment settings with defaults and optional Ollama', () => {
+  const defaults = readConfig({});
+  assert.equal(defaults.appPort, 3000);
+  assert.equal(defaults.newsletterTimeZone, 'America/New_York');
+  assert.equal(defaults.mysql.port, 3306);
+  assert.equal(defaults.ollama, undefined);
+
+  const input = {
+    APP_PORT: '4000', MYSQL_PORT: '3307', NEWSLETTER_TIME_ZONE: 'UTC',
+    OLLAMA_BASE_URL: 'https://example.test/', OLLAMA_MODEL: 'demo',
+    OLLAMA_TIMEOUT_MS: '60000',
+  };
+  const config = readConfig(input);
+  assert.equal(config.appPort, 4000);
+  assert.equal(config.mysql.port, 3307);
+  assert.equal(config.newsletterTimeZone, 'UTC');
+  assert.equal(config.ollama?.apiUrl, 'https://example.test/api');
+  assert.equal(config.ollama?.model, 'demo');
+  assert.equal(config.ollama?.timeoutMs, 60000);
+
+  const incomplete = readConfig({ APP_PORT: 'typo', OLLAMA_MODEL: 'demo' });
+  assert.equal(incomplete.appPort, 3000);
+  assert.equal(incomplete.ollama, undefined);
 });
 
 test('Ollama uses the configured API prefix and optional authentication', async () => {

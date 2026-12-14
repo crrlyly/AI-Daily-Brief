@@ -1,10 +1,10 @@
+import '../helpers/test-environment.js';
 import assert from 'node:assert/strict';
 import type { Server } from 'node:http';
 import { after, afterEach, before, beforeEach, describe, test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import type { Pool, RowDataPacket } from 'mysql2/promise';
-import { initializeDatabase, closeDatabase } from '../../server/config/database.js';
-import { readConfig } from '../../server/config/env.js';
+import { db } from '../../server/config/database.js';
 import { clearSourceFixtures, insertSourceFixture, openSourceTestDatabase } from '../helpers/source-database.js';
 import { startTestServer, stopTestServer } from '../helpers/source-http.js';
 
@@ -12,8 +12,6 @@ let server: Server;
 let baseUrl: string;
 
 before(async () => {
-  const config = readConfig({});
-  initializeDatabase(config.mysql);
   const runningServer = await startTestServer();
   server = runningServer.server;
   baseUrl = runningServer.url;
@@ -21,6 +19,7 @@ before(async () => {
 
 after(async () => {
   if (server) await stopTestServer(server);
+  await db.end();
 });
 
 test('PATCH /api/sources rejects source ID zero', async () => {
@@ -47,7 +46,10 @@ test('PATCH /api/sources rejects an empty edit', async () => {
   assert.equal(response.status, 400);
 });
 
-test('PATCH /api/sources returns 503 without a database', async () => {
+test('PATCH /api/sources returns 503 without a database', async (context) => {
+  context.mock.method(db, 'getConnection', async () => {
+    throw new Error('The source database is unavailable.');
+  });
   const input = { name: 'Renamed' };
 
   const response = await fetch(`${baseUrl}/api/sources/1`, {
@@ -98,11 +100,7 @@ describe('PATCH /api/sources with MySQL', { skip: !testDatabase }, () => {
 
   after(async () => {
     if (!database) return;
-    try {
-      await clearSourceFixtures(database, [originalFeed, movedFeed, conflictingFeed, presetFeed, removedFeed]);
-    } finally {
-      await closeDatabase();
-    }
+    await clearSourceFixtures(database, [originalFeed, movedFeed, conflictingFeed, presetFeed, removedFeed]);
   });
 
   test('PATCH /api/sources saves the new name and keeps retrieval history', async () => {

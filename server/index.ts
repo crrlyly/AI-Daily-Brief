@@ -1,11 +1,9 @@
 import { resolve } from 'node:path';
 import { createApp } from './app.js';
-import { initializeDatabase } from './config/database.js';
 import { readConfig } from './config/env.js';
 
 try {
-  const { appPort, mysql } = readConfig();
-  initializeDatabase(mysql);
+  const { appPort } = readConfig();
   const frontendDirectory = resolve('dist/client');
   const server = createApp(frontendDirectory).listen(appPort, '127.0.0.1', () => {
     console.log(`AI Daily Brief API listening at http://127.0.0.1:${appPort}`);

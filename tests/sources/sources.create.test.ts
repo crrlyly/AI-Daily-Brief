@@ -1,10 +1,10 @@
+import '../helpers/test-environment.js';
 import assert from 'node:assert/strict';
 import type { Server } from 'node:http';
 import { after, before, describe, test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import type { Pool, RowDataPacket } from 'mysql2/promise';
-import { initializeDatabase, closeDatabase } from '../../server/config/database.js';
-import { readConfig } from '../../server/config/env.js';
+import { db } from '../../server/config/database.js';
 import { postSourceWithHost, startTestServer, stopTestServer } from '../helpers/source-http.js';
 
 import { clearSourceFixtures, insertSourceFixture, openSourceTestDatabase } from '../helpers/source-database.js';
@@ -13,8 +13,6 @@ let server: Server;
 let baseUrl: string;
 
 before(async () => {
-  const config = readConfig({});
-  initializeDatabase(config.mysql);
   const runningServer = await startTestServer();
   server = runningServer.server;
   baseUrl = runningServer.url;
@@ -22,6 +20,7 @@ before(async () => {
 
 after(async () => {
   if (server) await stopTestServer(server);
+  await db.end();
 });
 
 test('POST /api/sources rejects an enabled flag in the input', async () => {
@@ -145,7 +144,10 @@ test('POST /api/sources rejects a body over the size limit', async () => {
   assert.equal(response.status, 413);
 });
 
-test('POST /api/sources returns 503 without a database', async () => {
+test('POST /api/sources returns 503 without a database', async (context) => {
+  context.mock.method(db, 'execute', async () => {
+    throw new Error('The source database is unavailable.');
+  });
   const input = {
     name: 'Example Feed',
     sourceType: 'feed',
@@ -181,11 +183,7 @@ describe('POST /api/sources with MySQL', { skip: !testDatabase }, () => {
 
   after(async () => {
     if (!database) return;
-    try {
-      await clearSourceFixtures(database, [newFeed, existingFeed, newRepository]);
-    } finally {
-      await closeDatabase();
-    }
+    await clearSourceFixtures(database, [newFeed, existingFeed, newRepository]);
   });
 
   test('POST /api/sources saves a new feed as disabled', async () => {

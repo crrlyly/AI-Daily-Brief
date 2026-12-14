@@ -1,5 +1,5 @@
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
-import { getDatabase } from '../config/database.js';
+import { db } from '../config/database.js';
 
 interface CustomSourceRow extends RowDataPacket {
   name: string;
@@ -17,8 +17,7 @@ interface CustomSourceRow extends RowDataPacket {
 export async function insertSource(
   source: { name: string; sourceType: 'feed' | 'github'; location: string; key: Buffer },
 ) {
-  const database = getDatabase();
-  const [result] = await database.execute<ResultSetHeader>(
+  const [result] = await db.execute<ResultSetHeader>(
     'INSERT INTO sources (name, source_type, location, source_key) VALUES (?, ?, ?, ?)',
     [source.name, source.sourceType, source.location, source.key],
   );

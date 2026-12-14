@@ -1,6 +1,6 @@
 # Sources
 
-Automatic collection comes later. This page records what we checked during planning and how the app gets its information. **RSS and Atom** are feeds that websites can publish to list recent posts in a format programs can read. For now, the RSS client fetches one trusted feed predefined by the backend.
+Automatic collection comes later. This page records what we checked during planning and how the app gets its information. **RSS and Atom** are feeds that websites can publish to list recent posts in a format programs can read. The backend currently supports MCP and Google DeepMind.
 
 | Source | How we plan to use it and what we checked |
 | --- | --- |
@@ -11,13 +11,15 @@ Automatic collection comes later. This page records what we checked during plann
 
 ## Reading article fields
 
-`parseRssArticles()` in [rss-client.ts](../server/clients/rss-client.ts) uses `rss-parser` to read the XML. It returns the title, URL, source, publication date, and excerpt for each usable item. Items without a title or a usable HTTP or HTTPS link are skipped. Missing excerpts and missing or unreadable dates become `null`. The parser supplies a text excerpt from the feed description. Treat it as untrusted text.
+`parseRssArticles()` in [rss-client.ts](../server/clients/rss-client.ts) uses `rss-parser` to read the XML. It keeps an explicit body when provided. The MCP feed supplies article text in its description. DeepMind typically supplies a teaser or an empty description. Items without a title or usable web link are skipped.
+
+If a saved article has no feed body, the preview can read text sections from reviewed HTTPS article paths on `deepmind.google` and `blog.google`. It uses a ten-second timeout and follows at most one redirect after checking its destination. An unavailable page is **Headline only**. Fetched text is treated as untrusted data.
 
 ## Fetching safely
 
-`fetchRssArticles('mcp')` selects the exact official MCP feed URL defined in the backend. Calls supply the feed's ID. A URL from a saved source or from a caller never determines the download address.
+The RSS client accepts the predefined IDs `mcp` and `deepmind`. The backend maps them to the exact feed URLs. See [Import articles](../README.md#import-articles) for the commands.
 
-Node's built-in fetch rejects redirects and gives the request and body reads one 10-second limit. The client counts bytes as they arrive and stops at 1 MiB (1,048,576 bytes). It reads the result as UTF-8 and rejects document type declarations, which can refer to outside files.
+Node's built-in fetch uses its default redirect behavior and a 10-second timeout. An unsuccessful HTTP response stops the check. The client reads the response as text, then checks its length against a limit of 1,048,576 characters before parsing.
 
 Arbitrary URLs and Atom feeds are deferred. Extract text from article pages only through site-specific integrations we have reviewed for permitted access. See the [source API](API.md#add-or-edit-a-source) for how duplicate source configurations are handled when saving.
 

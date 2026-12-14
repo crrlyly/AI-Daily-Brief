@@ -29,6 +29,37 @@ If you haven't created `.env` yet, copy `.env.example` to `.env` and fill in you
 
 Run `npm.cmd run check:connections` after saving. For MySQL, it signs in and reads the server version. For Ollama, it asks for the list of models and looks for yours. A service with no settings is reported as **skipped**. You can still open the app while these checks are pending.
 
+## Import articles
+
+In MySQL Workbench, select the database named by `MYSQL_DATABASE` in your local `.env`. Run [migration 002](db/migrations/002_create_articles.sql) if you haven't created the articles table. Then run [migration 003](db/migrations/003_add_article_body.sql) once to add a place for feed article text.
+
+From the project folder, run the command you want:
+
+```powershell
+npm.cmd run import:articles
+npm.cmd run import:articles -- deepmind
+```
+
+The first command imports MCP, the default feed. The second imports Google DeepMind. Both print how many articles were saved or skipped as duplicates. Reimporting fills in any missing body the feed provides and still counts that article as a duplicate.
+
+## Preview today's summary
+
+After importing articles, start Express with `npm.cmd run dev:api`. In another PowerShell window, run:
+
+```powershell
+$preview = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:3000/api/summaries/preview
+if ($preview.summary) { $preview.summary } else { $preview.message }
+```
+
+To preview saved articles from a particular date, send an optional JSON body:
+
+```powershell
+$preview = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:3000/api/summaries/preview -ContentType 'application/json' -Body '{"date":"2026-12-10"}'
+if ($preview.summary) { $preview.summary } else { $preview.message }
+```
+
+If you changed `APP_PORT`, use that port in the command. The preview uses saved articles published today in `NEWSLETTER_TIME_ZONE` and returns the summary and original links. It does not save or publish a newsletter. See the [preview API](docs/API.md#preview-todays-summary) for response details.
+
 ## Run tests
 
 Run the default test suite without MySQL:

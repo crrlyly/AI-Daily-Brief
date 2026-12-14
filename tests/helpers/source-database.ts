@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import type { Pool, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
-import { closeDatabase, getDatabase, initializeDatabase } from '../../server/config/database.js';
+import { appDatabaseName } from './test-environment.js';
+import { db } from '../../server/config/database.js';
 import { readConfig } from '../../server/config/env.js';
 
 /**
@@ -13,12 +14,11 @@ import { readConfig } from '../../server/config/env.js';
  */
 export async function openSourceTestDatabase(databaseName: string | undefined) {
   const { mysql } = readConfig();
-  assert.ok(databaseName && databaseName.toLowerCase() !== mysql.database.toLowerCase(),
+  assert.ok(databaseName && databaseName.toLowerCase() !== appDatabaseName.toLowerCase(),
     'MYSQL_TEST_DATABASE must be different from the app database.');
   assert.ok(mysql.user, 'Set MySQL settings before running the live tests.');
 
-  initializeDatabase({ ...mysql, database: databaseName });
-  const database = getDatabase();
+  const database = db;
   try {
     const [rows] = await database.query<(RowDataPacket & { databaseName: string })[]>(
       'SELECT DATABASE() AS databaseName',
@@ -28,7 +28,7 @@ export async function openSourceTestDatabase(databaseName: string | undefined) {
     assert.equal(selected.databaseName, databaseName);
     return database;
   } catch (error) {
-    await closeDatabase();
+    await db.end();
     throw error;
   }
 }

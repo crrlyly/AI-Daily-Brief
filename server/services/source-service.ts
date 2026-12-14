@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { inTransaction } from '../config/database.js';
+import { db } from '../config/database.js';
 import { findSourceForEdit, insertSource, updateSource } from '../repositories/source-repository.js';
 import { sourceLocationSchemas, type NewSource, type SourceChanges } from '../schemas/source-schema.js';
 
@@ -35,9 +35,14 @@ export async function addSource(source: NewSource) {
  * It rejects if the new location is invalid or the update fails.
  */
 export async function editSource(id: number, changes: SourceChanges) {
-  return inTransaction(async (connection) => {
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
     const existing = await findSourceForEdit(connection, id);
-    if (!existing) return undefined;
+    if (!existing) {
+      await connection.commit();
+      return undefined;
+    }
 
     const { sourceType } = existing;
     const name = changes.name ?? existing.name;
@@ -47,6 +52,17 @@ export async function editSource(id: number, changes: SourceChanges) {
     const locationChanged = location !== existing.location;
 
     await updateSource(connection, { id, name, location, key: makeSourceKey(sourceType, location), locationChanged });
+    await connection.commit();
     return { id, name, sourceType, location, isEnabled: !locationChanged && existing.isEnabled === 1 };
-  });
+  } catch (error) {
+    try {
+      await connection.rollback();
+    } catch (rollbackError) {
+      console.error(rollbackError);
+      connection.destroy();
+    }
+    throw error;
+  } finally {
+    connection.release();
+  }
 }

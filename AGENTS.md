@@ -27,7 +27,7 @@
 ## Backend readability
 
 - Export controller, service, and repository functions individually with clear names. For example, an Express route should import its `create` or `update` handler directly.
-- Import shared database connections and API clients from their own modules when practical. Set them up explicitly at startup so importing a route by itself can work in tests.
+- Import the shared `db` pool from `server/config/database.ts`. It reads environment settings with defaults and opens connections when queries run. Tests must load their test environment before importing the pool.
 - Prefer straightforward control flow and named intermediate values. Ask before using a function that builds a group of handlers, passing shared dependencies through several layers, or introducing an advanced pattern for a specific benefit.
 
 ## Documentation Writing Style
