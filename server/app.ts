@@ -2,6 +2,7 @@ import express from 'express';
 import { healthRoutes } from './routes/health-routes.js';
 import { sourceRoutes } from './routes/source-routes.js';
 import { summaryRoutes } from './routes/summary-routes.js';
+import { articleRoutes } from './routes/article-routes.js';
 
 /**
  * Set up Express and its API routes. The caller decides when to start listening for requests.
@@ -16,6 +17,7 @@ export function createApp(frontendDirectory?: string) {
   app.use('/api', healthRoutes);
   app.use('/api/sources', sourceRoutes);
   app.use('/api/summaries', summaryRoutes);
+  app.use('/api/articles', articleRoutes);
   // Reply with a JSON error for unknown API paths before checking for a browser file.
   app.use('/api', (_request, response) => {
     response.status(404).json({ error: 'Route not found' });

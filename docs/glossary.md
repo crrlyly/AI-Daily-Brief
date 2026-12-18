@@ -7,7 +7,10 @@ Use this page when a project term is new to you. When we introduce a new concept
 | Term | What it means and why it helps here |
 | --- | --- |
 | **API route** | A method and path that tell the server what the browser is asking for. For example, React calls `GET /api/health` to find out whether Express can answer. |
+| **Client-side pagination** | The browser keeps an already loaded list and displays one part at a time. Intelligence Stream selects up to four stories with `slice()`. Next and Previous do not fetch or generate more summaries. |
+| **React key** | A value React uses to identify a component. When that value changes, React starts that component with fresh local state. The stream's key includes the selected date and saved update time so another briefing or version starts on page 1. |
 | **Environment variable** | A named setting read at startup. It lets you change the app's settings without editing its code. For example, `OLLAMA_BASE_URL` points Express to your model server. Your local `.env` holds settings and is ignored by Git. |
+| **JSON** | A text format for structured values such as objects and lists. Daily summaries store their heading, text, and source cards together in a MySQL JSON column. `JSON.stringify()` turns the object into text for saving; `JSON.parse()` turns it back into an object after reading. |
 | **Fixture** | A controlled example used in a test. A local stand-in Ollama server makes it possible to test timeouts and bad replies without depending on your remote computer. |
 | **Health check** | A small request that tells you whether a service can answer. The browser's health check confirms it can reach Express. A separate command checks MySQL and Ollama. |
 | **Lockfile** | A record of the exact package versions used by the app. `npm.cmd ci` reads `package-lock.json` so another install can use those same versions. |

@@ -1,5 +1,5 @@
 import { Router, json, type RequestHandler, type ErrorRequestHandler } from 'express';
-import { previewToday } from '../controllers/summary-controller.js';
+import { checkSummaryUpdates, getSavedSummary, previewToday } from '../controllers/summary-controller.js';
 import { isLocalRequest } from '../middleware/local-json-request.js';
 
 /**
@@ -19,6 +19,8 @@ const requireLocalPreview: RequestHandler = (request, response, next) => {
 
 export const summaryRoutes = Router();
 summaryRoutes.post('/preview', requireLocalPreview, json({ limit: '8kb' }), previewToday);
+summaryRoutes.get('/:date/updates', checkSummaryUpdates);
+summaryRoutes.get('/:date', getSavedSummary);
 
 /** Reply safely when Express cannot read the JSON body. */
 const handlePreviewBodyError: ErrorRequestHandler = (error, _request, response, next) => {

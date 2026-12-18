@@ -1,120 +1,235 @@
-import { useEffect, useState } from 'react';
-import { generateSummaryPreview, type SummaryPreview } from '../services/summary-service';
+import { useEffect, useState } from "react";
+import { BriefingHeader } from "../components/briefing-header";
+import { BriefingFooter } from "../components/briefing-footer";
+import { BriefingHero } from "../components/briefing-hero";
+import { IntelligenceStream } from "../components/intelligence-stream";
+import { DateNavigation, getTodayDate } from "../components/date-navigation";
+import {
+  generateSummaryPreview,
+  getSavedSummary,
+  getSummaryUpdates,
+  type SavedSummary,
+} from "../services/summary-service";
 
 /**
- * Generate and display a preview through Express.
+ * Read daily summaries and generate missing results when the user selects a day.
  *
- * @returns The date form, request status, and real article summaries and links.
+ * @returns Date navigation, request status, and saved summary cards.
  */
 export function SummaryPreviewPage() {
-  const [date, setDate] = useState(() => {
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = String(today.getMonth() + 1).padStart(2, '0');
-    const day = String(today.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  });
-  const [preview, setPreview] = useState<SummaryPreview | null>(null);
+  const [date, setDate] = useState(getTodayDate);
+  const [savedSummary, setSavedSummary] = useState<SavedSummary | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [newArticlesDate, setNewArticlesDate] = useState<string>();
+  const preview = savedSummary?.content;
+  const isBusy = isLoading || isGenerating;
 
   useEffect(() => {
+    if (!date) return;
     const controller = new AbortController();
-    void loadPreview('', controller.signal);
+    void loadSavedSummary(date, false, controller.signal);
     return () => controller.abort();
   }, []);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    let checking = false;
+
+    /** Check today's counts. @returns A promise that updates the dot; failed checks keep its previous state. */
+    async function checkForNewArticles() {
+      if (checking || controller.signal.aborted) return;
+      checking = true;
+      try {
+        const today = getTodayDate();
+        const updates = await getSummaryUpdates(today, controller.signal);
+        if (controller.signal.aborted) return;
+        if (!updates) {
+          setNewArticlesDate(undefined);
+          return;
+        }
+        // The stored result or the older version on screen can independently need refreshing.
+        const articleCount =
+          savedSummary?.date === today
+            ? savedSummary.articleCount
+            : updates.articleCount;
+        const displayedVersionIsOld =
+          articleCount !== null && updates.currentArticleCount > articleCount;
+        const hasNewArticles =
+          updates.hasNewArticles === true || displayedVersionIsOld;
+        setNewArticlesDate(hasNewArticles ? today : undefined);
+      } catch (error) {
+        if (!controller.signal.aborted) console.error(error);
+      } finally {
+        checking = false;
+      }
+    }
+
+    void checkForNewArticles();
+    const timer = window.setInterval(checkForNewArticles, 1_000);
+    window.addEventListener("focus", checkForNewArticles);
+    document.addEventListener("visibilitychange", checkForNewArticles);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      window.removeEventListener("focus", checkForNewArticles);
+      document.removeEventListener("visibilitychange", checkForNewArticles);
+    };
+  }, [savedSummary]);
+
   /**
-   * Load the selected day's preview and show an error if it cannot be generated.
+   * Read a day's saved result, optionally generating when no saved result exists.
    *
-   * @param selectedDate The requested date, or an empty string for today.
-   * @param signal Optional signal used to cancel the initial page request.
+   * @param selectedDate The requested date in YYYY-MM-DD format.
+   * @param generateIfMissing True for an explicit day selection; false for opening or retrying a read.
+   * @param signal Optional signal used to cancel the initial page read.
    * @returns A promise that finishes after updating the page state.
    */
-  async function loadPreview(selectedDate: string, signal?: AbortSignal) {
+  async function loadSavedSummary(
+    selectedDate: string,
+    generateIfMissing = false,
+    signal?: AbortSignal,
+  ) {
     setIsLoading(true);
-    setError('');
+    setError("");
+    setMessage("");
     try {
-      const result = await generateSummaryPreview(selectedDate, signal);
+      const saved = await getSavedSummary(selectedDate, signal);
       if (signal?.aborted) return;
-      setPreview(result);
+      if (!saved && generateIfMissing) {
+        await generateSummary(selectedDate);
+        return;
+      }
+      setSavedSummary(saved);
+      if (!saved)
+        setMessage(
+          "No saved summary for this date. Click a day tile to create one.",
+        );
     } catch (error) {
       if (signal?.aborted) return;
       console.error(error);
-      setError('Unable to generate the preview. Check that Express, MySQL, and Ollama are running, then try again.');
+      setError(
+        "Unable to load the saved summary. Check that Express and MySQL are running, then try again.",
+      );
     } finally {
       if (!signal?.aborted) setIsLoading(false);
     }
   }
 
+  /**
+   * Generate and save a day's summary, then read back its save times.
+   *
+   * @param selectedDate The date to generate in YYYY-MM-DD format.
+   * @returns A promise that finishes after updating the page or displaying an error.
+   * A failure keeps the previously displayed saved summary.
+   */
+  async function generateSummary(selectedDate: string) {
+    setIsGenerating(true);
+    setError("");
+    setMessage("");
+    try {
+      const result = await generateSummaryPreview(selectedDate);
+      if (result.message) {
+        setSavedSummary(null);
+        setMessage(
+          "No articles are saved for this day, so there are no summaries to display.",
+        );
+        return;
+      }
+      const saved = await getSavedSummary(selectedDate);
+      setSavedSummary(saved);
+    } catch (error) {
+      console.error(error);
+      setError(
+        "Unable to generate or reload the summary. Check that Express, MySQL, and Ollama are running, then try again.",
+      );
+    } finally {
+      setIsGenerating(false);
+    }
+  }
+
+  /**
+   * Select today and return to the top, generating only if its saved result is missing.
+   *
+   * @returns Nothing. Updates the selected date or reloads it if today is already selected.
+   */
+  function showToday() {
+    selectDate(getTodayDate());
+    window.scrollTo({ top: 0 });
+  }
+
+  /**
+   * Handle an explicit day selection with a saved read followed by generation when needed.
+   * @param selectedDate The calendar day selected by a control.
+   * @returns Nothing. Starts loading the day and resets the stream's pagination through its key.
+   */
+  function selectDate(selectedDate: string) {
+    if (isBusy || !selectedDate || selectedDate > getTodayDate()) return;
+    setDate(selectedDate);
+    void loadSavedSummary(selectedDate, true);
+  }
+
+  /**
+   * Load a day tile's saved summary, generating only if missing or today has updates.
+   * @param selectedDate The clicked tile's YYYY-MM-DD date.
+   * @returns Nothing. Selects the day and starts its saved read or required generation.
+   */
+  function selectDateTile(selectedDate: string) {
+    if (isBusy || !selectedDate || selectedDate > getTodayDate()) return;
+    setDate(selectedDate);
+    if (selectedDate === getTodayDate() && newArticlesDate === selectedDate) {
+      void generateSummary(selectedDate);
+      return;
+    }
+    void loadSavedSummary(selectedDate, true);
+  }
+
   return (
-    <main className="mx-auto max-w-5xl px-5 py-10 sm:px-8 sm:py-14">
-      <header className="text-center">
-        <h1 className="text-4xl font-bold tracking-tight sm:text-6xl">AI Daily Brief</h1>
-        <p className="mt-3 text-lg text-stone-600 sm:text-2xl">Your AI news preview</p>
-      </header>
-
-      <form
-        className="mx-auto mt-10 max-w-xl sm:mt-14"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void loadPreview(date);
-        }}
-      >
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <label htmlFor="preview-date" className="font-semibold">Date</label>
-          <input
-            id="preview-date"
-            type="date"
-            value={date}
-            disabled={isLoading}
-            onChange={(event) => setDate(event.target.value)}
-            className="min-w-0 rounded-lg border border-stone-300 bg-white px-4 py-3 text-base sm:flex-1"
-          />
-          <button
-            type="submit"
-            disabled={isLoading}
-            className="rounded-lg bg-blue-600 px-5 py-3 font-semibold text-white hover:bg-blue-700 disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
-          >
-            {isLoading ? 'Generating…' : 'Generate preview'}
-          </button>
-        </div>
-        <p className="mt-2 text-sm text-stone-600">Leave the date empty to use today.</p>
-        {isLoading && <p role="status" className="mt-3 text-stone-600">Generating your summary. This may take a couple of minutes.</p>}
-        {error && <p role="alert" className="mt-3 text-red-700">{error}</p>}
-      </form>
-
-      {preview && <section aria-labelledby="preview-title" className="mt-10 sm:mt-14">
-        <h2 id="preview-title" className="text-2xl font-bold tracking-tight sm:text-4xl">
-          {preview.heading ?? 'Summary preview'}
-        </h2>
-        {preview.message && <p role="status" className="mt-3 text-stone-600">{preview.message}</p>}
-        {!preview.message && !preview.sources.some((article) => article.summary) && (
-          <p role="status" className="mt-3 text-stone-600">{preview.summary}</p>
-        )}
-
-        <div className="mt-6 space-y-5">
-          {preview.sources.map((article) => (
-            <article key={article.url} className="rounded-xl border border-stone-300 bg-white p-5 sm:p-6">
-              <h3 className="text-2xl font-bold tracking-tight sm:text-3xl">{article.title}</h3>
-              <span className="mt-3 inline-block rounded bg-stone-100 px-2 py-1 text-sm text-stone-700">
-                {article.coverage}
-              </span>
-              <p className="mt-2 text-sm text-stone-500">{article.source}</p>
-              {article.summary && <p className="mt-3 whitespace-pre-line text-base leading-relaxed sm:text-lg">{article.summary}</p>}
-              <a
-                href={article.url}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-3 inline-block text-blue-700 underline underline-offset-4 hover:text-blue-900"
+    <div id="briefing-top">
+      <BriefingHeader onToday={showToday} isBusy={isBusy} />
+      <main>
+        <BriefingHero date={date} savedSummary={savedSummary} />
+        {/* A different date or saved version starts the stream on page 1. */}
+        <IntelligenceStream
+          key={`${date}-${savedSummary?.updatedAt ?? ""}`}
+          stories={preview?.sources ?? []}
+          emptyMessage={message || preview?.message || preview?.summary || undefined}
+        />
+        <DateNavigation
+          date={date}
+          onDateChange={selectDate}
+          onTileSelect={selectDateTile}
+          isBusy={isBusy}
+          newArticlesDate={newArticlesDate}
+        />
+        {(isLoading || error) && (
+          <div className="mx-auto max-w-xl px-4 pb-6 sm:px-8">
+          {isLoading && (
+            <p role="status" className="mt-3 text-muted">
+              Loading saved summary…
+            </p>
+          )}
+          {error && (
+            <div className="mt-3">
+              <p role="alert" className="text-red-700">
+                {error}
+              </p>
+              <button
+                type="button"
+                disabled={isBusy || !date}
+                onClick={() => void loadSavedSummary(date)}
+                className="mt-2 min-h-11 text-accent underline underline-offset-4 hover:text-accent-hover"
               >
-                Read original article <span aria-hidden="true">↗</span>
-                <span className="sr-only"> (opens in a new tab)</span>
-              </a>
-            </article>
-          ))}
-        </div>
-      </section>}
-    </main>
+                Retry loading saved summary
+              </button>
+            </div>
+          )}
+          </div>
+        )}
+      </main>
+      <BriefingFooter onToday={showToday} isBusy={isBusy} />
+    </div>
   );
 }

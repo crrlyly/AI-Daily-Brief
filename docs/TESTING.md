@@ -6,7 +6,167 @@ Database tests load `tests/helpers/test-environment.ts` before the shared pool. 
 
 ## Run the tests
 
-The browser preview was manually checked at desktop and mobile sizes. Opening the page automatically requested today without a date in the request body and displayed the real empty-day message. A real December 10 request displayed two summaries from saved articles through Express and remote Ollama. The loading state disabled the form. A day with no articles showed the server's message. A simulated HTTP 500 displayed an error, kept the previous preview, and allowed a successful retry. Original source links were preserved. These are manual checks, separate from the automated tests below.
+Smooth-scroll follow-up: browser checks at 390 and 1440 pixels verified Archive reaches the date section and Today returns to the top with computed `scroll-behavior: smooth`. Reduced-motion preference produced `auto`. Used controlled missing-summary responses. All 61 existing tests, lint, type checking, and build passed.
+
+Navbar blur follow-up: browser styles confirmed 85% background opacity and `blur(4px)` at 320, 768, and 1440 pixels. The header stayed at the top after scrolling, with no horizontal overflow. Controlled missing-summary responses were used for this display check. All 61 existing tests, lint, type checking, and build passed.
+
+Opening-image follow-up: browser checks with controlled missing-summary responses confirmed the supplied image loads at its original 400 × 586 dimensions, appears on desktop from 1024 pixels, and remains hidden on smaller layouts as before. No horizontal overflow at 320, 768, 1024, or 1440 pixels. All 61 existing tests, lint, type checking, and build passed.
+
+Off-white surface follow-up: browser computed colors at 320, 768, and 1440 pixels confirmed `#fafafb` on the footer, unselected tiles, picker, and both day arrows, against the page's `#f4f4f6`. The selected tile stayed blue and there was no horizontal overflow. Controlled missing-summary responses were used for this display check. All 61 existing tests, lint, type checking, and build passed.
+
+Footer spacing follow-up: with controlled missing-summary responses, the date section directly preceded the footer at 320, 768, and 1440 pixels, with no extra spacer or horizontal overflow. A controlled failed read still displayed the error and retry button. All 61 existing tests, lint, type checking, and build passed; no new tests were added.
+
+For the import endpoint alone, run `node --import tsx --test tests/articles/articles.import.test.ts`. Include the MySQL environment described below for its database tests.
+
+Opening the current page only reads saved summaries. Date-strip tiles reuse saved summaries, generating only when missing or regenerating today when its blue dot shows updates; the picker, arrows, and navbar Today action read saved results first and generate only when missing. Latest browser checks are below. Earlier entries record behavior at their original implementation stage. These manual checks are separate from the automated tests.
+
+### Old preview display: removal check
+
+With controlled saved HTTP responses, the browser showed summary cards and the footer without the old preview heading or save-time block. A saved result with no stories showed its explanation in Intelligence Stream. No real Ollama requests were needed. All 61 existing tests passed separately in the test database, plus lint, type checking, and build. No tests were added or changed.
+
+### Saved-first date tiles: follow-up verification
+
+Using the built page with controlled HTTP responses in the browser, repeated clicks on a saved date made no generation POST. A missing date generated once and reused its saved result on the second click. Today's blue dot triggered regeneration; a failed attempt preserved cards and allowed retry. Successful retry cleared the dot, and the next click did not generate again. This check did not call real Ollama or MySQL. Separately, all 61 existing tests passed against the separate MySQL database, along with lint, type checking, and build. No automated tests were added.
+
+### Footer: browser verification
+
+The built frontend was served temporarily with controlled missing-summary responses, without calling MySQL or Ollama. At 320, 390, 768, and 1440 pixels, the footer had no horizontal overflow. Browser styles confirmed pure white (`#ffffff`) against the page's light grey (`#f4f4f6`), one column on phones, and three from 768 pixels. Archive reached the date controls, Today selected today's date, and the logo returned to the top. Missing-summary HTTP 404 messages were expected in this visual check. All 61 existing tests passed separately against the test database, plus lint, type checking, and build. No automated tests were added or changed.
+
+### Date-tile regeneration and faster update checks
+
+Verified through real Express and the separate MySQL database with a local controlled Ollama reply. No timer or global mocks and no new automated tests were added.
+
+| Check | Actual result |
+| --- | --- |
+| Separate buttons removed | No Generate/Regenerate button remained. Clicking the selected day tile sent POST, saved the result, and cleared the dot. |
+| Stored baseline changed | Lowering today's stored article count showed the dot without clicking or refreshing. Displayed text stayed unchanged. |
+| New article saved | Adding an article showed the dot without interaction; observed in under a second during this check. Actual timing depends on request speed and browser scheduling. |
+| Failure and retry | Failed generation preserved previous cards and the dot. Clicking the tile again after restoring the model succeeded and cleared the dot. |
+| Saved-date browsing | Selecting a saved historical date with the picker made no generation POST. |
+| Responsive layout | At 320, 768, and 1440 pixels there was no horizontal page overflow. |
+
+All 61 tests passed against the separate database, along with lint, type checking, and build. Temporary samples and servers were removed. An existing historical test row was preserved. The app database, `.env`, backend, and 15-minute collection job were unchanged.
+
+### New-article indicator Task 2: frontend dot
+
+Used removable articles and summaries in the verified separate database. No global or timer mocks were added, and no automated tests changed.
+
+| Check | Actual result |
+| --- | --- |
+| Matching count | No dot when one article was considered and one was stored. Opening made GET requests only. |
+| Normal minute check | Added an article through the import repository while the page stayed open. The dot appeared after about 56 seconds through a GET-only check; displayed text stayed unchanged. No timer was accelerated or mocked. |
+| Displayed older version | Saved a newer two-article baseline outside the open page, then dispatched a focus event. The API reported its latest version current, but the dot stayed visible for the older one-article version still on screen. |
+| Failure handling | A controlled update-check HTTP 503 kept the dot and previous summary without an error banner. A failed regeneration also kept both. |
+| Successful regeneration | Through the real Express/MySQL flow with a local controlled Ollama reply, POST returned 200, the saved count became 2, and the dot cleared when the current count was also 2. Live-model browser sessions were interrupted before this UI assertion could complete, so clearing was confirmed with the controlled reply. |
+| Older unknown count | A null baseline returned unknown status and displayed no dot. |
+| Responsive and accessible dot | At 320, 390, 768, 1024, 1440, and 1920 pixels, one dot stayed inside today's top-right corner without page overflow. Its glow, contrasting outline, tooltip, and accessible label were present. The mobile screenshot was reviewed. |
+
+Background-failure checks used a controlled HTTP response and dispatched focus events, without replacing fetch or browser globals. Temporary article/summary samples were removed and all temporary servers stopped. All 61 existing tests, lint, type checking, and build passed. App database, `.env`, backend, and the 15-minute collection job were unchanged.
+
+### Empty-day message in the card area
+
+Verified with a removable saved-summary sample in the separate database. Selecting an article-free date after a saved day removed the old cards and displayed exactly one status message inside Intelligence Stream: “No articles are saved for this day, so there are no summaries to display.” Returning to the saved day restored its card. A separate simulated generation failure preserved the previous card and did not display the empty-day message. Checks at 320, 768, and 1440 pixels had no horizontal overflow; the mobile empty-state screenshot was reviewed. All 56 tests, lint, type checking, and build passed. The sample was removed and temporary server stopped. No backend changes or new tests.
+
+### Date navigation: calendar tests
+
+File [tests/date-navigation.test.ts](../tests/date-navigation.test.ts). Both tests use plain date strings, with no database, external services, or timer/global mocks. Run them with `node --import tsx --test tests/date-navigation.test.ts`.
+
+| Test | What it verifies | Expected result |
+| --- | --- | --- |
+| `date strip contains fourteen days ending with today` | Builds the strip for December 17. | 14 dates, December 4 through 17. |
+| `date strip moves its first and last dates forward tomorrow` | Builds the ranges for December 17 and 18. | The first date advances from December 4 to 5; the final date becomes December 18. |
+
+### Date navigation: browser verification
+
+Used removable saved-summary and article samples in the verified separate database. Real remote Ollama summarized controlled sample article text; no app-database rows or `.env` settings were changed. An interrupted browser session was reopened before completing the checks.
+
+| Check | Actual result |
+| --- | --- |
+| Open page | Only a saved-summary GET request; no generation POST. |
+| Select a saved day | GET only; saved content displayed. |
+| Select a missing day with a sample article | GET 404, POST 200 through real Ollama, then GET 200 for the saved result. Date controls were disabled and Generating was visible during generation. |
+| Failed read | A controlled HTTP 500 from the temporary test server triggered no POST. The previous result stayed visible and the controls recovered. |
+| Failed generation and manual retry | An invalid temporary Ollama address caused the expected failure message without changing previous cards. Restoring the real URL and clicking Generate succeeded and showed save times. |
+| Empty day | A missing date without articles returned the normal empty-day message, without a retry loop. |
+| Picker, arrows, tiles | Previous/Next moved one calendar day; clicking Today in the strip selected its blue tile. Next was disabled at today and the picker had today's maximum date. Older dates remained accessible through the picker. |
+| Responsive strip | At 320, 390, 768, 1024, 1440, and 1920 pixels there was no page overflow. Fourteen tiles remained present; smaller layouts scrolled horizontally. Desktop and mobile screenshots were reviewed. |
+
+The rollover arithmetic is covered by the two calendar tests; a live overnight rollover was not observed. The strip refresh code checks once a minute and on focus/visibility changes without mocked timers. Temporary samples were removed and the server stopped. All 56 tests, lint, type checking, and build passed.
+
+### Intelligence Stream Phase 2: summary cards and client-side pagination
+
+Verified in the browser using removable six-story and four-story samples in the separate database, with Ollama unconfigured. An interrupted initial browser session was reopened and the checks below completed. No new automated tests or global mocks were added.
+
+| Check | Actual result |
+| --- | --- |
+| Six saved stories | Page 1 showed four cards; page 2 showed two, numbered 05 and 06. Total story count remained six. The whole page had at most four article elements; the old duplicate list was removed. |
+| Previous/Next | Both directions worked; Previous was disabled on page 1 and Next on page 2. Switching pages sent zero network requests and scrolled to the stream below the sticky navbar. Keyboard Enter also activated Next. |
+| Date or saved-version change | Selecting another date reset to page 1. Updating the sample's save time in MySQL and clicking Today to read it again also reset page 2 to page 1. |
+| Four-story and empty days | Four cards had no pagination controls. An empty day showed a message, no cards, and no pagination. |
+| Missing information | A missing title used Lorem ipsum. A headline-only item kept its coverage label and displayed a summary placeholder. Categories, key points, and relevance areas were marked as placeholders. |
+| Original links and metadata | Links preserved saved URLs and opened in a new tab. Existing creation/update times stayed available below. |
+| Responsive layout | At 320, 390, 768, 1024, 1440, and 1920 pixels there was no horizontal overflow. Phones used one column; wider screens used two. Mobile page 2 also stayed within the viewport. Desktop stream and mobile card screenshots were reviewed. |
+
+The final browser console showed only the existing missing-favicon 404, with no JavaScript errors. Temporary sample rows were removed and the test server stopped. All 54 existing tests passed with the separate database, along with lint, type checking, and build. App database, `.env`, and backend code were unchanged.
+
+### Intelligence Stream Phase 1: title and grid
+
+Checked the built section at 320, 390, 768, 1024, 1440, and 1920 pixels wide. All sizes had four clearly labeled Lorem ipsum positions, no horizontal overflow, and no real card or pagination controls inside this section. Phones used one column; wider screens used two. The heading showed zero stories without a saved result and six stories from a saved six-story sample, independent of the four preview positions. Desktop and mobile screenshots were reviewed. The existing saved-summary display and date controls remained available below. Selecting the sample date sent only a GET request, with Ollama unconfigured.
+
+The first browser attempt could not locate the section; a fresh navigation loaded it and the responsive checks then passed. Tests used one removable sample in the verified separate database. It was removed and the temporary server stopped. All 54 existing tests, lint, type checking, and build passed. No new automated tests, mocks, dependencies, or application database changes.
+
+### Frontend design Task 3: opening section
+
+After the outer-margin adjustment, rechecked the placeholder layout at the same six widths from 320 to 1920 pixels. Both sides had visible gutters with no horizontal overflow. This follow-up used a temporary server without MySQL settings, so the saved-summary request showed its existing failure message. No database or Ollama verification was part of this styling-only check. Lint, type checking, and build passed; automated tests were not rerun.
+
+Checked the built page at 320, 390, 768, 1024, 1440, and 1920 pixels wide with removable samples in the verified separate database. An image-placeholder overflow found at 1024 pixels was fixed with `w-full`; all six widths then had no horizontal overflow. Phones showed one column, tablets two, and larger screens three. The image placeholder was hidden below 1024 pixels. Desktop and mobile screenshots were reviewed.
+
+The first saved story's title and summary appeared in the opening section. A saved headline-only sample kept its real title and used labeled Lorem ipsum for the missing summary. A day without a saved result showed labeled Lorem ipsum while preserving the real no-saved-summary message below. The Today badge, Archive badge, formatted calendar date, and singular/plural story counts matched the samples. Existing save times and cards remained below the opening section. Date navigation sent GET requests only, with Ollama unconfigured.
+
+All 54 existing tests, lint, type checking, and build passed. No new dependencies, automated tests, or global mocks. Temporary sample rows were removed, the server was stopped, and the app database and `.env` were unchanged.
+
+### Frontend design Task 2: navigation bar
+
+Checked the built navbar at 320, 390, 768, 1440, and 1920 pixels wide using a temporary server connected to the verified separate database. The bar stayed at the top while scrolling, with no horizontal overflow. Mobile kept the logo, name, Today, and Archive on one row; tablet and desktop also showed Daily Briefing. Desktop and mobile navbar screenshots were reviewed.
+
+The diamond rotated from 45 to 225 degrees on hover. With reduced motion enabled (the browser setting for less animation), it stayed at 45 degrees with no transition. Keyboard focus had a visible outline. Today selected the PC's current date and sent a saved-summary GET request. Archive reached the date picker; the logo returned to the page top. These actions sent no generation POST requests, and Ollama was unconfigured. Console messages were expected 404s for dates without saved results, with no JavaScript errors observed.
+
+All 54 existing tests passed with the separate database, along with lint, type checking, and build. No new tests, global mocks, or dependencies were added. No sample rows were needed; the temporary server was stopped and local `.env` settings were unchanged.
+
+### Frontend design Task 1: visual foundation
+
+Checked the built page at 320, 390, 768, and 1440 pixels wide using a removable sample in the separate MySQL database. All sizes showed the pale background, monospaced body text, sans-serif headings, thin borders, and header grid with no horizontal overflow. The generation button remained 44 pixels tall. Keyboard focus showed a blue outline. Saved cards, both save times, original link destinations, and the missing-day message remained available. Desktop and mobile screenshots were reviewed.
+
+The browser console contained expected 404s for days without saved summaries and the existing missing favicon; no JavaScript errors were observed. No generation request or remote Ollama call was needed for this styling check. The sample row was removed and the temporary server stopped. All 54 existing tests passed with the separate database, along with lint, type checking, and build. No tests were added for the styling-only change.
+
+### Saved summaries Task 4: browser check
+
+Verified December 17, 2026, using the built page and a temporary Express server connected to the separate MySQL database. Sample saved results were clearly labeled. The original test rows were restored, the temporary server stopped, and `.env` and the app database were unchanged.
+
+| Check | Actual result |
+| --- | --- |
+| Open the page with Ollama unavailable | Today's saved sample loaded with GET only. No generation request was sent. |
+| Choose December 10 | Its saved result loaded through GET with two visible save times. |
+| Click Regenerate while Ollama is unavailable | POST returned HTTP 500. The error appeared; previous content and save times stayed unchanged and retry remained available. The test used an invalid local Ollama address, not a real remote outage. |
+| Restore Ollama and click Regenerate | Real remote Ollama returned two December 10 summaries. The page read the saved result again. The original save time stayed the same and the update time changed. |
+| Reload and select December 10 again with Ollama unavailable | Only GET requests were sent. The summaries, original links, and save times were exactly the same. |
+| Select a date without a saved result | GET returned 404. The page cleared the previous cards and showed the no-saved-summary message with Generate summary available. |
+| Manually generate for a day without articles | The existing empty-day message appeared; no summary was created. |
+| Use a 390-pixel mobile viewport | Both cards, original links, and save times remained available with no horizontal overflow. |
+
+No new automated tests or mocks were added for this UI task. The existing 54 tests passed with the separate database; lint, type checking, and build passed.
+
+### Reliability pass Task 3: browser check
+
+Verified on December 17, 2026, using the built page, temporary Express server, saved app articles, and real remote Ollama. No article rows or local `.env` settings were changed.
+
+| Check | Actual result |
+| --- | --- |
+| Generate for `2026-12-10` | HTTP 200; two DeepMind article cards displayed with summaries and original links. |
+| Make Ollama unavailable in the temporary server process | Pointed its Ollama URL at `http://127.0.0.1:1`. Node rejected the fetch with `bad port`; Express logged the error and returned HTTP 500. The page displayed its error message, kept the previous preview text exactly unchanged, and enabled retry. This checks the fetch-failure path, not a real remote outage or timeout. |
+| Restore the original Ollama URL and click **Generate preview** again | HTTP 200; two fresh summaries replaced the previous preview and the error cleared. |
+
+The temporary server was stopped afterward. These are manual checks; no automated tests or application code were changed.
 
 Open PowerShell in the project root with the project's npm dependencies installed.
 
@@ -30,7 +190,7 @@ node --import tsx --test --test-name-pattern="rejects an HTTP feed URL" tests/so
 
 ### Include the MySQL tests
 
-1. Create a separate MySQL database for tests. In MySQL Workbench, select it and run [migration 001](../db/migrations/001_create_sources.sql), [migration 002](../db/migrations/002_create_articles.sql), and [migration 003](../db/migrations/003_add_article_body.sql) in order.
+1. Create a separate MySQL database for tests. In MySQL Workbench, select it and run [migration 001](../db/migrations/001_create_sources.sql), [migration 002](../db/migrations/002_create_articles.sql), [migration 003](../db/migrations/003_add_article_body.sql), [migration 004](../db/migrations/004_create_daily_summaries.sql), and [migration 005](../db/migrations/005_add_summary_article_count.sql) in order. Run each migration only once.
 2. In your local `.env`, use `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, and `MYSQL_PASSWORD` for an account that can read, insert, update, and delete rows in the test database. Keep `MYSQL_DATABASE` set to the regular app database. Use [the settings template](../.env.example) for the variable names.
 3. Set `MYSQL_TEST_DATABASE` to the separate database name and run the suite:
 
@@ -129,24 +289,119 @@ File: [tests/article-repository.test.ts](../tests/article-repository.test.ts)
 
 ## Summaries
 
-The existing preview test file also covers two copying checks. These use simulated Ollama replies and need no database or external service.
+### GET /api/summaries/:date/updates
+
+File [tests/summaries/summaries.updates.test.ts](../tests/summaries/summaries.updates.test.ts). These use a local Express server with Ollama unconfigured. Database tests require the verified separate database and migrations through 005. Setup saves sample articles and summary counts; cleanup removes only their unique sample publisher's records. The endpoint itself writes nothing and contacts no external service. It reads the same article storage used by the existing 15-minute job.
+
+| Test | What it verifies | Expected result | Needs |
+| --- | --- | --- | --- |
+| `GET summary updates reports no new articles when the input count matches` | One article was considered even though the saved result has no displayed cards. | HTTP 200, saved/current counts both 1, `hasNewArticles: false`. | Separate MySQL database |
+| `GET summary updates detects another article saved by the import repository` | Saves one additional article through `saveArticle()`, then checks updates. SQL verifies the new row exists and all article fields were saved. | HTTP 200, saved count 1, current count 2, `hasNewArticles: true`. | Separate MySQL database |
+| `GET summary updates reports an unknown baseline for an older summary` | Checks a summary whose input count is null. | HTTP 200, current count 1; saved count and update flag are null. | Separate MySQL database |
+| `GET summary updates returns 404 when no summary is saved` | Requests a date without a saved summary. | HTTP 404 with the missing-summary error. | Separate MySQL database |
+| `GET summary updates rejects an invalid date` | Requests February 30. | HTTP 400 with a date-format message. | No database |
+
+With the test environment above configured, run only this endpoint using `node --env-file-if-exists=.env --import tsx --test tests/summaries/summaries.updates.test.ts`.
+
+Existing daily-summary repository tests now verify that the supplied count is stored/read and replaced on a successful save. The preview tests verify SQL counts of two for the midnight-boundary input and one for the explicit-date input. The saved-summary GET test confirms a legacy fixture returns `articleCount: null`. These extend existing tests without additional mocks.
+
+Manual separate-database checks verified migration 005 preserves an existing summary's content and creation time, assigning it a null baseline. A temporary API lifecycle check then confirmed false → true → false after adding an article and saving an updated count, with saved content/count/timestamps unchanged by the GET check itself. Fixtures were removed and temporary servers stopped. All 61 tests, lint, type checking, and build passed. No feed downloads or Ollama requests were made.
+
+### GET /api/summaries/:date
+
+File [tests/summaries/summaries.get.test.ts](../tests/summaries/summaries.get.test.ts). Setup starts a local Express server with Ollama unconfigured. Database tests use the verified separate MySQL database with migrations through 005 applied. Setup inserts one sample summary; cleanup removes only that sample. The GET request reads data without changing it. No global mocks or external services are used.
+
+| Test | What it verifies | Expected result | Needs |
+| --- | --- | --- | --- |
+| `GET saved summary returns the stored content without configured Ollama` | Reads a sample and compares every content field and both save times with MySQL. | HTTP 200 with the saved date, configured time zone, heading, summary, source details, original link, and timestamps. | Separate MySQL database |
+| `GET saved summary returns 404 when the date has no saved result` | Requests a day without a saved summary. | HTTP 404 with `No saved summary for that date.` | Separate MySQL database |
+| `GET saved summary rejects an invalid calendar date` | Requests February 30. | HTTP 400 with a date-format message. | No database |
+
+Run this endpoint's tests with the test environment above: `node --env-file-if-exists=.env --import tsx --test tests/summaries/summaries.get.test.ts`.
+
+### Daily summary storage
+
+File [tests/daily-summary-repository.test.ts](../tests/daily-summary-repository.test.ts). These are database-function tests, not endpoint tests. They require the separate MySQL database with migrations through 005 applied. No Ollama or internet access is needed. A unique test-only time-zone key isolates the sample rows, and cleanup removes only those rows. The repository stores the supplied key; checking a real time-zone name belongs to the caller.
 
 | Test | What it verifies | Expected result |
 | --- | --- | --- |
-| Preview rejects twelve consecutive copied words | Copying is caught despite case and punctuation differences. | The preview fails with a copied-passage error. |
-| Preview accepts a summary rewritten in different words | A paraphrase passes the check. | The preview contains the rewritten summary. |
+| `saving a daily summary preserves its content and original links` | Saves a sample, checks the row exists and all content fields were stored, then reads it through the repository. | One row with the expected date, time-zone key, heading, text, source details, original link, and save times. |
+| `saving a daily summary again updates one row and keeps its creation time` | Saves replacement content for the same date and time-zone key. | One row with the new content, unchanged creation time, and an update time no earlier than creation. |
+| `reading a day without a saved summary returns null` | Reads a date that was not saved. | `null`; no row is written. |
+
+To run only these tests, use the test environment settings above and run `node --env-file-if-exists=.env --import tsx --test tests/daily-summary-repository.test.ts`.
+
+The plain-string copying checks are documented under [Copied passage comparison](#copied-passage-comparison).
 
 ### POST /api/summaries/preview
 
 File [tests/summaries/summaries.preview.test.ts](../tests/summaries/summaries.preview.test.ts)
 
-The two endpoint tests use the separate MySQL test database and a stand-in reply for Ollama. The preview only reads articles. Test cleanup removes the sample rows. The service tests below use sample text and require no database or internet connection.
+The three database-backed endpoint tests use the separate MySQL test database and a stand-in reply for Ollama. Successful generation reads articles and saves the preview; the success tests verify the saved content with SQL. Cleanup removes their sample articles and summaries identified by the unique sample publisher. The service tests below use sample text and require no database or internet connection.
 
 | Test | What it checks | Expected result |
 | --- | --- | --- |
-| `Today includes articles from local midnight up to the next local midnight` | Checks both New York midnight boundaries and leaves out undated articles. | HTTP 200. Ollama receives the two articles within the day, and Express returns the summary with their original links. |
+| `Today includes articles from local midnight up to the next local midnight` | Checks both New York midnight boundaries and leaves out undated articles. | HTTP 200. Ollama receives the two articles within the day; Express returns their original links and saves one result under the New York calendar date with the expected heading, text, and links. |
 | `Today returns an empty preview without calling Ollama when the date has no articles` | Checks a day with no saved articles. | HTTP 200 with a message, no summary or links, and zero Ollama calls. |
 | `Today uses feed text first, reads a reviewed page, and labels an unavailable page` | Uses sample transcription and AlphaFold content and an unavailable page. | Feed body avoids a page request, the reviewed page supplies text, the preview joins the release and availability sentences, and the unavailable link is labeled **Headline only**. |
 | `Today shows a message when the model skips every article` | Ollama finds no concrete developer update. | The preview says **No developer-relevant updates today**. |
-| `Preview accepts a past date in the configured time zone` | A December 11 UTC timestamp belongs to December 10 in New York. Requires the separate MySQL database. | The December 10 request includes the article and labels the requested date. |
+| `Preview accepts a past date in the configured time zone` | A December 11 UTC timestamp belongs to December 10 in New York. Requires the separate MySQL database. | The December 10 request includes the article and labels the requested date. SQL confirms one saved result with every returned content field and original source details. |
 | `Preview rejects an impossible calendar date` | Sends February 30. Requires no database or external service. | HTTP 400 with a date-format message. |
+
+Saved-summary Task 2 also had a one-off failure check against the verified separate database. A local HTTP server returned 503 instead of an Ollama reply. The preview endpoint returned a safe HTTP 500, and the previous saved content and timestamps remained exactly unchanged. The temporary servers and sample rows were cleaned up. No new global mocks or automated tests were added for this check.
+
+## Articles
+
+### Automatic collection page
+
+Manually verified that the Feed selector and Import articles button are absent and the automatic schedule explanation is visible. The date form still sends December 10 requests to Express. Live December 10 attempts timed out at the configured 60-second Ollama limit. A retry with a temporary 120-second limit failed to connect to the remote Ollama server. Successful live output could not be reconfirmed; local .env settings were unchanged.
+
+### Periodic feed checks
+
+These checks are manual during the MVP. They require configured MySQL, internet access to both feeds, and Express running. The timer-heavy automated tests were removed.
+
+- [ ] Start the app with `npm.cmd run dev`. Confirm the terminal reports an import result for MCP and DeepMind before the API listening message.
+- [ ] Leave Express running. About 15 minutes after startup finishes, confirm another result appears for both feeds.
+- [ ] Leave it running for another cycle. Confirm collection continues and previously saved articles are reported as skipped.
+- [ ] Compare the completion times of consecutive cycles. Each cycle should finish before the next 15-minute wait begins. This is a basic manual check, not a controlled slow-download test.
+- [ ] Stop the app with Ctrl+C. Confirm the terminal returns to its prompt and no further collection messages appear.
+
+If a feed fails during these checks, confirm its error is logged, the other feed is attempted, and a later cycle still runs.
+
+### Startup import database tests
+
+File [tests/startup-import.test.ts](../tests/startup-import.test.ts). Both tests require the separate MySQL test database and use controlled RSS replies. Cleanup removes their sample URLs.
+
+| Test | What it verifies | Expected result |
+| --- | --- | --- |
+| `startup imports both feeds and skips duplicates on a second run` | Runs startup collection twice and reads the stored rows. | First run saves each sample, second skips each sample, and MySQL has one row per URL with the expected title and publisher. |
+| `startup continues with DeepMind when MCP fails` | Simulates a failed MCP download. | MCP failure is logged and the DeepMind sample is still saved. |
+
+Manual browser checks used both live feeds through Express. Repeated imports skipped 30 MCP and 100 DeepMind articles already saved. A simulated failure showed the retry message, and retrying the live DeepMind import succeeded. While importing, the selector and request buttons were disabled. At a 390-pixel viewport the page had no horizontal overflow. The existing automatic summary request returned HTTP 500 during this session, independently of the successful imports.
+
+### POST /api/articles/import
+
+File [tests/articles/articles.import.test.ts](../tests/articles/articles.import.test.ts).
+
+These tests use a real local Express server and controlled RSS replies. The MySQL tests verify the separate database before writing and remove only their sample URLs afterward. No external service is required.
+
+| Test | What it verifies | Expected result | Needs |
+| --- | --- | --- | --- |
+| `POST /api/articles/import saves mcp and skips it on a second import` | Imports the same sample twice and reads it back. | HTTP 200. One saved, then one skipped. Exactly one row with the expected title, URL, source, date, excerpt, and body. | Separate MySQL database |
+| `POST /api/articles/import saves deepmind and skips it on a second import` | Imports the DeepMind sample twice and reads it back. | HTTP 200. One saved, then one skipped. One row has the expected fields and a null body for this teaser-only sample. | Separate MySQL database |
+| `POST /api/articles/import rejects an unknown feed` | Sends an unsupported feed ID. | HTTP 400 naming the supported feeds. | No database |
+| `POST /api/articles/import rejects another browser origin` | Sends a request from another site. | HTTP 403. | No database |
+| `POST /api/articles/import reports a feed download failure` | Simulates a 503 from the feed. | HTTP 500 with safe error text and zero completed counts. | No database |
+
+## Copied passage comparison
+
+File [tests/copied-passage.test.ts](../tests/copied-passage.test.ts). These two tests compare plain strings. They use no mocks, database, or external service. They replace the earlier mocked summary tests for these same behaviors.
+
+The tests check phrase detection only. In the preview, a detected phrase now prints a terminal warning instead of blocking the summary. They do not test terminal output.
+
+| Test | What it verifies | Expected result |
+| --- | --- | --- |
+| `copied passage check returns the original matching twelve-word phrase` | Matches across capitalization and punctuation differences. | Returns the matching twelve words with the summary's original case and punctuation. |
+| `copied passage check returns null for a rewritten summary` | Checks a rewrite without a matching twelve-word passage. | Returns null. |
+
+The December 10 API was also checked with real saved articles and remote Ollama. It returned HTTP 200 with two summaries and no copying rejection on that attempt. A temporary two-minute timeout was used in the test process; local .env settings were unchanged.

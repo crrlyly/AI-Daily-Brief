@@ -4,6 +4,12 @@ The API is how the browser asks Express to do something. A **route** combines an
 
 ## Implemented
 
+### Import feed articles
+
+Send `POST /api/articles/import` from the local app or PowerShell with JSON `{"feedId":"mcp"}` or `{"feedId":"deepmind"}`. Express looks up the predefined RSS URL and saves all usable items currently in the feed, including older articles.
+
+A successful request returns HTTP 200 with counts such as `{"saved":5,"skipped":25}`. Existing article URLs count as skipped. Invalid feed IDs return 400, and requests from another browser origin return 403. A feed or database failure returns 500 with a safe error and the counts completed so far. Retrying skips articles already saved.
+
 | Route | Behavior |
 | --- | --- |
 | `GET /api/health` | Returns HTTP 200 (OK) and `{"status":"ok"}` when Express is reachable. To check MySQL and Ollama, run the separate connection command in the [README](../README.md). |
@@ -33,9 +39,47 @@ Send a local POST with no body for today, or JSON such as `{"date":"2026-12-10"}
 
 Ollama writes one sentence about the announcement and a second about developer availability when the article gives that information. Entries marked **Headline only** have no individual summary. Articles with readable text but no concrete developer update can be skipped. If Ollama skips every readable item, the preview can say **No developer-relevant updates today**.
 
+After generation succeeds, Express saves the complete preview in `daily_summaries` before sending HTTP 200. It uses the requested date, or today's date in `NEWSLETTER_TIME_ZONE`, chosen before generation starts. Saving again replaces that date's content and keeps its original creation time. Generation failures leave the saved result untouched; save failures return the existing general HTTP 500 response. An empty day returns its message without changing saved content. Every POST preview request still generates again; use the GET endpoint below to read a saved result.
+
 An empty day returns HTTP 200 with `summary: null`, `sources: []`, and a message. Requests from another site return 403. Missing Ollama settings return 503 before querying MySQL. Other preview failures are logged in the server terminal and return 500 with a general message. See the [PowerShell example](../README.md#preview-todays-summary).
 
-Preview summaries are checked for twelve consecutive words copied from the original article, ignoring case and punctuation. A match rejects the preview through its existing failure response. This check does not establish factual accuracy.
+Preview summaries are checked for twelve consecutive words copied from the original article, ignoring case and punctuation. A match prints a warning in the server terminal with the article title and first matching twelve-word phrase. The preview still displays the summary. This check does not establish factual accuracy.
+
+### Read a saved daily summary
+
+In Postman, choose **GET**, enter `http://127.0.0.1:3000/api/summaries/2026-12-10`, and click **Send**. No body or Ollama credentials are needed. Use your `APP_PORT` if different. A result must already have been saved by a successful preview request.
+
+Express validates the date and reads MySQL using `NEWSLETTER_TIME_ZONE`. It does not call Ollama, fetch articles, generate a replacement, or write to the database.
+
+| Status | Response |
+| --- | --- |
+| 200 | `{ date, timeZone, content, articleCount, createdAt, updatedAt }`. `content` contains the saved heading, summary, and source cards with their links. `articleCount` is the number considered during generation, or null for older summaries. Save times are in UTC. |
+| 400 | `{"error":"Use a real calendar date in YYYY-MM-DD format."}` for an invalid date. |
+| 404 | `{"error":"No saved summary for that date."}` when nothing is saved for that date and configured time zone. |
+| 500 | `{"error":"Unable to read the saved summary."}` if reading fails. The actual error is logged in the server terminal. |
+
+The page calls this GET endpoint on opening without generating anything. The picker, arrows, and navbar Today action read first; a 404 then starts the existing POST preview request. A failed GET does not trigger generation. Date-strip tiles also read saved summaries first, except today's tile with the blue dot, which starts POST to refresh it. A missing summary triggers generation; repeated clicks on a saved, current day do not. There is no separate Generate/Regenerate button. After a successful POST, the page reads the saved result again for its save times. Selecting a date with no stored articles produces the existing empty-day message, without an automatic retry loop.
+
+### Check for newly saved articles
+
+In Postman, choose **GET** and send `http://127.0.0.1:3000/api/summaries/2026-12-10/updates`, with no body. Use your `APP_PORT` if different. This reads only MySQL: it does not fetch sources, start the 15-minute job, call Ollama, or change the saved summary.
+
+Example response when one new article has arrived:
+
+```json
+{
+  "date": "2026-12-10",
+  "timeZone": "America/New_York",
+  "articleCount": 2,
+  "currentArticleCount": 3,
+  "hasNewArticles": true,
+  "updatedAt": "2026-12-10T15:00:00.000000Z"
+}
+```
+
+`hasNewArticles` compares the current count with the latest saved result's input count. Equal or fewer articles returns false. Older results return `articleCount: null` and `hasNewArticles: null`; regenerate once to establish their count. Missing summaries return 404, invalid dates 400, and read failures a safe 500 with the actual error logged in the terminal.
+
+The response includes both counts and the saved update time. The page checks about every second without overlapping requests. It shows the dot if the API reports new articles or if today's displayed version has a smaller `articleCount` than `currentArticleCount`. This detects changes to the stored baseline without reloading and keeps the warning for an older version on screen even if another tab saves a newer one. When viewing another date, it uses today's latest saved count. This detects additions, not edits to existing article text. The read-only checks update the dot; they never trigger generation.
 
 ## Planned
 

@@ -1,0 +1,17 @@
+{
+  "version": 1.1,
+  "atDirectives": [
+    {
+      "name": "@theme",
+      "description": "Defines Tailwind theme values such as colors and fonts."
+    },
+    {
+      "name": "@apply",
+      "description": "Applies existing Tailwind utility classes inside a CSS rule."
+    },
+    {
+      "name": "@utility",
+      "description": "Defines a custom Tailwind utility class."
+    }
+  ]
+}

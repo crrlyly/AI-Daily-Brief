@@ -1,7 +1,40 @@
 @import "tailwindcss";
 
+@theme {
+  --color-paper: #f4f4f6;
+  --color-surface: #fafafb;
+  --color-ink: #111116;
+  --color-muted: #626574;
+  --color-line: #d9dbe5;
+  --color-grid: #e7e8ee;
+  --color-accent: #324fff;
+  --color-accent-hover: #253ed9;
+  --font-sans: Arial, Helvetica, sans-serif;
+  --font-mono: Consolas, "Liberation Mono", monospace;
+}
+
 @layer base {
-  body {
-    @apply bg-stone-50 text-stone-900 antialiased;
+  html {
+    @apply motion-safe:scroll-smooth;
   }
+
+  body {
+    @apply bg-paper font-mono text-sm leading-relaxed text-ink antialiased;
+  }
+
+  h1, h2, h3 {
+    @apply font-sans;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-4 outline-accent;
+  }
+}
+
+/* Two thin line patterns overlap to make a grid without an image file. */
+@utility bg-briefing-grid {
+  background-image:
+    linear-gradient(to right, var(--color-grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--color-grid) 1px, transparent 1px);
+  background-size: 76px 76px;
 }

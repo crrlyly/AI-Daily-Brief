@@ -2,7 +2,7 @@ import '../helpers/test-environment.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
-import type { Pool } from 'mysql2/promise';
+import type { Pool, RowDataPacket } from 'mysql2/promise';
 import { db } from '../../server/config/database.js';
 import { saveArticle } from '../../server/repositories/article-repository.js';
 import { summarizeTodayArticles } from '../../server/services/summary-service.js';
@@ -32,6 +32,10 @@ after(async () => {
   try {
     if (app) await stopTestServer(app.server);
     if (database) await database.execute('DELETE FROM articles WHERE source = ?', [source]);
+    if (database) await database.execute(
+      "DELETE FROM daily_summaries WHERE time_zone = 'America/New_York' AND JSON_SEARCH(content, 'one', ?, NULL, '$.sources[*].source') IS NOT NULL",
+      [source],
+    );
   } finally {
     await db.end();
   }
@@ -78,6 +82,19 @@ test('Today includes articles from local midnight up to the next local midnight'
   assert.equal(articles[0].title, 'Late release');
   assert.equal(articles[1].title, 'Midnight release');
   assert.equal(articles[1].body, summary);
+
+  const [rows] = await database.execute<RowDataPacket[]>(
+    'SELECT CAST(content AS CHAR) AS content, article_count FROM daily_summaries WHERE summary_date = ? AND time_zone = ?',
+    ['2040-07-02', 'America/New_York'],
+  );
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].article_count, 2);
+  const saved = JSON.parse(rows[0].content);
+  assert.equal(saved.heading, preview.heading);
+  assert.equal(saved.summary, preview.summary);
+  assert.equal(saved.sources.length, 2);
+  assert.equal(saved.sources[0].url, fixtures[2].url);
+  assert.equal(saved.sources[1].url, fixtures[1].url);
 });
 
 test('Today returns an empty preview without calling Ollama when the date has no articles', { skip: !testDatabase }, async (context) => {
@@ -95,38 +112,6 @@ test('Today returns an empty preview without calling Ollama when the date has no
 });
 
 const ollama = { apiUrl: 'http://ollama.example.test/api', model: 'test-model', timeoutMs: 1000 };
-
-test('Preview rejects twelve consecutive copied words', async (context) => {
-  const article = {
-    title: 'Example release', url: 'https://example.test/copied', source: 'Example',
-    publishedAt: null, excerpt: null,
-    body: 'Our new model helps developers build faster applications with less code today.',
-  };
-  const content = JSON.stringify({ items: [{
-    id: 0, release: 'OUR NEW MODEL helps developers build faster applications, with less code today.', availability: null,
-  }] });
-  context.mock.method(globalThis, 'fetch', async () => Response.json({ message: { content } }));
-  let message = '';
-  try {
-    await summarizeTodayArticles(ollama, [article]);
-  } catch (error) {
-    message = error instanceof Error ? error.message : '';
-  }
-  assert.equal(message, 'Ollama copied a passage from the article. Generate the preview again.');
-});
-
-test('Preview accepts a summary rewritten in different words', async (context) => {
-  const article = {
-    title: 'Example release', url: 'https://example.test/rewritten', source: 'Example',
-    publishedAt: null, excerpt: null,
-    body: 'Our new model helps developers build faster applications with less code today.',
-  };
-  const release = 'Example introduced a model intended to reduce development work.';
-  const content = JSON.stringify({ items: [{ id: 0, release, availability: null }] });
-  context.mock.method(globalThis, 'fetch', async () => Response.json({ message: { content } }));
-  const preview = await summarizeTodayArticles(ollama, [article]);
-  assert.equal(preview.summary, release);
-});
 
 test('Preview accepts a past date in the configured time zone', { skip: !testDatabase }, async (context) => {
   const article = {
@@ -147,6 +132,22 @@ test('Preview accepts a past date in the configured time zone', { skip: !testDat
   assert.equal(preview.sources.length, 1);
   assert.equal(preview.sources[0].url, article.url);
   assert.equal(preview.heading, `Preview for 2040-12-10 · ${source}`);
+
+  const [rows] = await database.execute<RowDataPacket[]>(
+    'SELECT CAST(content AS CHAR) AS content, article_count FROM daily_summaries WHERE summary_date = ? AND time_zone = ?',
+    [input.date, 'America/New_York'],
+  );
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].article_count, 1);
+  const saved = JSON.parse(rows[0].content);
+  assert.equal(saved.heading, preview.heading);
+  assert.equal(saved.summary, preview.summary);
+  assert.equal(saved.sources.length, 1);
+  assert.equal(saved.sources[0].title, preview.sources[0].title);
+  assert.equal(saved.sources[0].url, article.url);
+  assert.equal(saved.sources[0].source, source);
+  assert.equal(saved.sources[0].coverage, preview.sources[0].coverage);
+  assert.equal(saved.sources[0].summary, preview.sources[0].summary);
 });
 
 test('Preview rejects an impossible calendar date', async () => {

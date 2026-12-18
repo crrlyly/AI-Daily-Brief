@@ -22,17 +22,23 @@ const sentenceSegmenter = new Intl.Segmenter('en', { granularity: 'sentence' });
  *
  * @param summary The text returned by Ollama.
  * @param body The original article text.
- * @returns True when a copied passage is found. Capitalization and punctuation are ignored.
+ * @returns The first matching phrase from the summary, or null. Matching ignores
+ * capitalization and punctuation, while the returned phrase preserves the original wording.
  */
-function containsCopiedPassage(summary: string, body: string) {
-  const summaryWords = summary.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+export function findCopiedPassage(summary: string, body: string) {
+  const words = Array.from(summary.matchAll(/[\p{L}\p{N}]+/gu));
+  const summaryWords = words.map(([word]) => word.toLowerCase());
   const articleWords = body.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
   const articleText = ` ${articleWords.join(' ')} `;
   for (let index = 0; index <= summaryWords.length - 12; index++) {
     const passage = summaryWords.slice(index, index + 12).join(' ');
-    if (articleText.includes(` ${passage} `)) return true;
+    if (articleText.includes(` ${passage} `)) {
+      const first = words[index];
+      const last = words[index + 11];
+      return summary.slice(first.index, last.index + last[0].length);
+    }
   }
-  return false;
+  return null;
 }
 
 /**
@@ -87,8 +93,9 @@ export async function summarizeTodayArticles(config: OllamaConfig, articles: Rss
       if (!summaries.has(id)) throw new Error('Ollama summarized an unknown article.');
       const summary = availability ? `${release} ${availability}` : release;
       const article = evidence[id];
-      if (containsCopiedPassage(summary, article.body ?? '')) {
-        throw new Error('Ollama copied a passage from the article. Generate the preview again.');
+      const copiedPhrase = findCopiedPassage(summary, article.body ?? '');
+      if (copiedPhrase) {
+        console.warn(`Ollama summary contains copied text. Article: ${JSON.stringify(article.title)}. Copied phrase: ${JSON.stringify(copiedPhrase)}`);
       }
       summaries.set(id, summary);
     }

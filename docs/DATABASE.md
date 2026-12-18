@@ -20,6 +20,22 @@ The design target is MySQL 8.4 with **InnoDB**, the part of MySQL that stores th
 
 [`saveArticle()`](../server/repositories/article-repository.ts) removes the part after `#` from the URL and makes a short, repeatable key from the result. MySQL allows only one row per key. The function returns `true` for a new row and `false` for a duplicate, so the import command can count both. A duplicate keeps the original row.
 
+## Daily summaries table
+
+[Migration 004](../db/migrations/004_create_daily_summaries.sql) creates `daily_summaries`. It stores a finished daily result so it can be read again without Ollama. The preview controller saves successful generation results before responding. Express reads them through the [saved-summary endpoint](API.md#read-a-saved-daily-summary), which the page calls on opening or changing its date.
+
+| Column | What it stores |
+| --- | --- |
+| `summary_date` | The newsletter's calendar date, such as `2026-12-10`. |
+| `time_zone` | The time zone used to choose that day's articles. Together with the date, it identifies one row. |
+| `content` | The complete result as JSON: heading, summary, and article cards with original links, publisher names, coverage labels, and individual summaries. JSON keeps these related values together as one structured object. |
+| `article_count` | Added by [migration 005](../db/migrations/005_add_summary_article_count.sql). The number of saved articles considered during generation, including any skipped by Ollama. Older summaries start with `NULL`, meaning unknown, until regenerated. |
+| `created_at`, `updated_at` | UTC times for the first save and latest save. |
+
+`saveDailySummary(date, timeZone, content, articleCount)` saves the complete result and its input count in one SQL statement. Replacing it preserves `created_at` and sets `updated_at`. The controller passes the size of the article list loaded before calling Ollama, so an article arriving during generation is not counted as already considered. `getDailySummary(date, timeZone)` returns the saved object, count, and save times, or `null` when nothing is saved. Both functions live in [daily-summary-repository.ts](../server/repositories/daily-summary-repository.ts) and use SQL placeholders. They expect finished application content; they do not generate or validate an AI response.
+
+The single-row replacement uses MySQL's [duplicate-key update](https://dev.mysql.com/doc/refman/8.0/en/insert-on-duplicate.html). The [JSON column](https://dev.mysql.com/doc/refman/8.0/en/json.html) stores the structured result without separate tables for each card. Revision history and merging stories are deferred.
+
 ## Planned tables
 
 | Area | Tables and constraints |
