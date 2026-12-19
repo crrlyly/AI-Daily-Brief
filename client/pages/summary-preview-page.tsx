@@ -7,8 +7,10 @@ import { DateNavigation, getTodayDate } from "../components/date-navigation";
 import {
   generateSummaryPreview,
   getSavedSummary,
+  getSavedWeeklySummary,
   getSummaryUpdates,
   type SavedSummary,
+  type SavedWeeklySummary,
 } from "../services/summary-service";
 
 /**
@@ -19,6 +21,9 @@ import {
 export function SummaryPreviewPage() {
   const [date, setDate] = useState(getTodayDate);
   const [savedSummary, setSavedSummary] = useState<SavedSummary | null>(null);
+  const [weeklySummary, setWeeklySummary] = useState<SavedWeeklySummary | null>(null);
+  const [isWeeklyLoading, setIsWeeklyLoading] = useState(true);
+  const [weeklyError, setWeeklyError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [message, setMessage] = useState("");
@@ -26,6 +31,31 @@ export function SummaryPreviewPage() {
   const [newArticlesDate, setNewArticlesDate] = useState<string>();
   const preview = savedSummary?.content;
   const isBusy = isLoading || isGenerating;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadWeeklySummary(controller.signal);
+    return () => controller.abort();
+  }, []);
+
+  /**
+   * Load the saved weekly overview independently of the selected daily briefing.
+   * @param signal Cancels this page's read when it closes.
+   * @returns A promise that updates the overview or its error message; never generates a summary.
+   */
+  async function loadWeeklySummary(signal: AbortSignal) {
+    try {
+      const saved = await getSavedWeeklySummary(signal);
+      if (signal.aborted) return;
+      setWeeklySummary(saved);
+    } catch (error) {
+      if (signal.aborted) return;
+      console.error(error);
+      setWeeklyError("Unable to load the weekly overview. Try reloading the page.");
+    } finally {
+      if (!signal.aborted) setIsWeeklyLoading(false);
+    }
+  }
 
   useEffect(() => {
     if (!date) return;
@@ -190,7 +220,7 @@ export function SummaryPreviewPage() {
     <div id="briefing-top">
       <BriefingHeader onToday={showToday} isBusy={isBusy} />
       <main>
-        <BriefingHero date={date} savedSummary={savedSummary} />
+        <BriefingHero date={date} savedSummary={savedSummary} weeklySummary={weeklySummary} isWeeklyLoading={isWeeklyLoading} weeklyError={weeklyError} />
         {/* A different date or saved version starts the stream on page 1. */}
         <IntelligenceStream
           key={`${date}-${savedSummary?.updatedAt ?? ""}`}

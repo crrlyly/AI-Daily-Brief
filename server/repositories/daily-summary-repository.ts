@@ -10,6 +10,8 @@ export interface DailySummaryContent {
     source: string;
     coverage: string;
     summary: string | null;
+    keyPoints?: string[];
+    whyItMatters?: string | null;
   }[];
 }
 
@@ -27,7 +29,7 @@ export interface SavedDailySummary {
  *
  * @param date The newsletter date in YYYY-MM-DD format.
  * @param timeZone The newsletter time zone, such as America/New_York.
- * @param content The finished heading, summary, and article cards with their original links.
+ * @param content The finished heading and article cards, including original links and any generated key points/relevance.
  * @param articleCount The number of input articles considered, including skipped stories.
  * @returns A promise that finishes after saving. No value is returned.
  * @throws The database error if saving fails.

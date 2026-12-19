@@ -43,6 +43,7 @@
 - Read only the documentation relevant to the current task. Update affected pages in the same change as the implementation, keep them in sync with the app, and label planned work clearly.
 - Keep explanations concise and beginner-friendly. Get approval before creating any additional documentation files.
 - Update [ARCHITECTURE.md](docs/ARCHITECTURE.md) in the same change whenever the folder structure, application architecture, component responsibilities, or data flow changes.
+- Use the [application-flow-tree skill](<C:/Users/Carly Chick/Documents/Obsidian Vault/My Vault/Skills/application-flow-tree/SKILL.md>) to maintain [BACKEND_FLOW.md](docs/BACKEND_FLOW.md) in the same change whenever backend entry points, routes, function calls, jobs, or read/write behavior change. Update the affected branches, not a duplicate tree. Keep planned behavior in TASKS.md until implemented; styling-only changes do not require a backend-tree edit.
 
 | File                                    | What it owns                                                                             |
 | --------------------------------------- | ---------------------------------------------------------------------------------------- |
@@ -50,6 +51,7 @@
 | [AGENTS.md](AGENTS.md)                  | Project-specific instructions for agents, including when to verify work and update docs. |
 | [REQUIREMENTS.md](docs/REQUIREMENTS.md) | What users should be able to do and what belongs in the first usable version.            |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Folder structure, component responsibilities, and how data moves through the app.        |
+| [BACKEND_FLOW.md](docs/BACKEND_FLOW.md) | Current backend function-call trees, execution order, and short plain-language walkthroughs. |
 | [API.md](docs/API.md)                   | Which requests each endpoint accepts and what it returns.                                |
 | [DATABASE.md](docs/DATABASE.md)         | What MySQL stores, including tables, columns, and database rules.                        |
 | [SOURCES.md](docs/SOURCES.md)           | Which sources are supported or planned and how the app can retrieve them safely.         |

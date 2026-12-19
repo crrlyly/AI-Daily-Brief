@@ -5,3 +5,7 @@ export const previewSummarySchema = z.strictObject({
 });
 
 export const savedSummaryDateSchema = z.iso.date();
+
+export const weeklySummarySchema = z.strictObject({
+  refresh: z.boolean().optional(),
+});

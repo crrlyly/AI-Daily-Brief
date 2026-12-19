@@ -36,6 +36,8 @@ test('saving a daily summary preserves its content and original links', { skip: 
       source: 'Example Publisher',
       coverage: 'Article text',
       summary: 'Example Publisher released a streaming model.',
+      keyPoints: ['The model supports streaming audio.', 'It accepts microphone input.', 'It is available through an API.'],
+      whyItMatters: 'Developers can transcribe microphone audio while a user speaks.',
     }],
   };
 
@@ -56,6 +58,11 @@ test('saving a daily summary preserves its content and original links', { skip: 
   assert.equal(storedContent.sources[0].source, content.sources[0].source);
   assert.equal(storedContent.sources[0].coverage, content.sources[0].coverage);
   assert.equal(storedContent.sources[0].summary, content.sources[0].summary);
+  assert.equal(storedContent.sources[0].keyPoints.length, 3);
+  assert.equal(storedContent.sources[0].keyPoints[0], content.sources[0].keyPoints[0]);
+  assert.equal(storedContent.sources[0].keyPoints[1], content.sources[0].keyPoints[1]);
+  assert.equal(storedContent.sources[0].keyPoints[2], content.sources[0].keyPoints[2]);
+  assert.equal(storedContent.sources[0].whyItMatters, content.sources[0].whyItMatters);
 
   const saved = await getDailySummary(date, timeZone);
   assert.equal(saved !== null, true);
@@ -65,6 +72,11 @@ test('saving a daily summary preserves its content and original links', { skip: 
   assert.equal(saved?.content.heading, content.heading);
   assert.equal(saved?.content.summary, content.summary);
   assert.equal(saved?.content.sources[0].url, content.sources[0].url);
+  assert.equal(saved?.content.sources[0].keyPoints?.length, 3);
+  assert.equal(saved?.content.sources[0].keyPoints?.[0], content.sources[0].keyPoints[0]);
+  assert.equal(saved?.content.sources[0].keyPoints?.[1], content.sources[0].keyPoints[1]);
+  assert.equal(saved?.content.sources[0].keyPoints?.[2], content.sources[0].keyPoints[2]);
+  assert.equal(saved?.content.sources[0].whyItMatters, content.sources[0].whyItMatters);
   assert.equal(Boolean(saved?.createdAt), true);
   assert.equal(saved?.updatedAt, saved?.createdAt);
 });

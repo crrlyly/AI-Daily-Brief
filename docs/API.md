@@ -19,6 +19,22 @@ A successful request returns HTTP 200 with counts such as `{"saved":5,"skipped":
 
 For example, opening [the health route](http://127.0.0.1:5173/api/health) while the development app is running shows the same JSON the browser reads. Unknown API routes return HTTP 404 (Not Found) with a JSON error.
 
+### Weekly overview
+
+Both endpoints use the current Monday through today in `NEWSLETTER_TIME_ZONE`. They do not accept a historical date. Start Express, then use the following requests in Postman, replacing port 3000 if `APP_PORT` differs.
+
+| Method and URL | Postman body | Result |
+| --- | --- | --- |
+| `GET http://127.0.0.1:3000/api/summaries/weekly` | None | Reads this week's saved overview without Ollama or writes. Returns 404 if missing. |
+| `POST http://127.0.0.1:3000/api/summaries/weekly` | Body → raw → JSON: `{}` | Reuses a result whose `throughDate` is today; otherwise generates, saves, and returns one. |
+| Same POST | Body → raw → JSON: `{"refresh":true}` | Generates a replacement even if a result is already saved through today. |
+
+Successful saves and reads return `weekStart`, `throughDate`, `timeZone`, `content` (the weekly title, paragraph, and original background-source links), `createdAt`, and `updatedAt`. A replacement keeps `createdAt`. New generations include `content.title`; older saves without a title remain readable and display This week in AI. Use a manual refresh POST to add a generated title to an existing saved overview. Source links identify readable background articles; they are not sentence-level citations.
+
+Try POST with `{}`, then GET. Repeat POST with `{}`: `updatedAt` should remain unchanged and Ollama is not called. POST with `{"refresh":true}` requests a replacement. Opening the website reads the saved overview with GET only. Automatic generation/refresh through POST remains for Task 5 Step 2. A new Monday uses a new weekly row. An overview saved through an earlier day is refreshed on the next normal POST.
+
+Invalid fields or a non-boolean `refresh` return 400. The POST reuses the existing local-caller and small-JSON restrictions. A cached result can be read/reused even with Ollama unconfigured. Missing Ollama configuration or no readable article text returns 503 when generation is needed. A week without saved articles returns 200 with `summary: null`, `sources: []`, and a message, without saving. A valid no-relevant-updates model result can be saved as a normal overview. Other failures are logged in the terminal and return 500 with a safe error. Failed generation leaves any saved content and save times untouched; GET can still read it.
+
 ### Add or edit a source
 
 Send JSON from the local app or a command-line client on the same computer. For example, send this body to `POST /api/sources` to add the Ollama releases repository:
@@ -35,7 +51,7 @@ An invalid request returns 400. A write from a different browser origin returns 
 
 ### Preview today's summary
 
-Send a local POST with no body for today, or JSON such as `{"date":"2026-12-10"}` to preview a saved date. Both use the calendar day in `NEWSLETTER_TIME_ZONE`. Invalid dates return 400. The reply includes a publisher-based `heading`, a joined `summary`, and a `sources` list. Each entry has its original `title`, `url`, `source`, `coverage` label, and individual `summary`.
+Send a local POST with no body for today, or JSON such as `{"date":"2026-12-10"}` to preview a saved date. Both use the calendar day in `NEWSLETTER_TIME_ZONE`. Invalid dates return 400. The reply includes a publisher-based `heading`, a joined `summary`, and a `sources` list. Each newly generated entry has its original `title`, `url`, `source`, `coverage` label, individual `summary`, `keyPoints`, and `whyItMatters`. `keyPoints` contains up to three short article-supported facts; `whyItMatters` is one supported developer-benefit sentence or `null`. Headline-only entries have an empty list and `null`. Older saved entries may lack these fields. Cards display saved values and hide absent or empty sections; manually regenerate an older issue to add the fields.
 
 Ollama writes one sentence about the announcement and a second about developer availability when the article gives that information. Entries marked **Headline only** have no individual summary. Articles with readable text but no concrete developer update can be skipped. If Ollama skips every readable item, the preview can say **No developer-relevant updates today**.
 
@@ -43,7 +59,7 @@ After generation succeeds, Express saves the complete preview in `daily_summarie
 
 An empty day returns HTTP 200 with `summary: null`, `sources: []`, and a message. Requests from another site return 403. Missing Ollama settings return 503 before querying MySQL. Other preview failures are logged in the server terminal and return 500 with a general message. See the [PowerShell example](../README.md#preview-todays-summary).
 
-Preview summaries are checked for twelve consecutive words copied from the original article, ignoring case and punctuation. A match prints a warning in the server terminal with the article title and first matching twelve-word phrase. The preview still displays the summary. This check does not establish factual accuracy.
+Daily and weekly prompts ask Ollama to write in its own words using the supplied evidence. There is no copied-word-count check, rejection, or terminal warning. Response validation still checks the expected JSON structure; this does not prove factual accuracy.
 
 ### Read a saved daily summary
 

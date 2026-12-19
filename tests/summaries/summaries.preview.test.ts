@@ -58,7 +58,10 @@ test('Today includes articles from local midnight up to the next local midnight'
   const summary = 'An API is now available.';
   const ollamaFetch = context.mock.method(globalThis, 'fetch', async () => {
     const content = JSON.stringify({
-      items: [{ id: 0, release: summary, availability: null }, { id: 1, release: summary, availability: null }],
+      items: [
+        { id: 0, release: summary, availability: null, keyPoints: [summary], whyItMatters: null },
+        { id: 1, release: summary, availability: null, keyPoints: [summary], whyItMatters: null },
+      ],
     });
     return Response.json({ message: { content } });
   });
@@ -71,6 +74,9 @@ test('Today includes articles from local midnight up to the next local midnight'
   assert.equal(preview.sources.length, 2);
   assert.equal(preview.sources[0].url, fixtures[2].url);
   assert.equal(preview.sources[1].url, fixtures[1].url);
+  assert.equal(preview.sources[0].keyPoints.length, 1);
+  assert.equal(preview.sources[0].keyPoints[0], summary);
+  assert.equal(preview.sources[0].whyItMatters, null);
   assert.equal(ollamaFetch.mock.callCount(), 1);
 
   const [url, options] = ollamaFetch.mock.calls[0].arguments;
@@ -95,6 +101,8 @@ test('Today includes articles from local midnight up to the next local midnight'
   assert.equal(saved.sources.length, 2);
   assert.equal(saved.sources[0].url, fixtures[2].url);
   assert.equal(saved.sources[1].url, fixtures[1].url);
+  assert.equal(saved.sources[0].keyPoints[0], summary);
+  assert.equal(saved.sources[0].whyItMatters, null);
 });
 
 test('Today returns an empty preview without calling Ollama when the date has no articles', { skip: !testDatabase }, async (context) => {
@@ -116,10 +124,13 @@ const ollama = { apiUrl: 'http://ollama.example.test/api', model: 'test-model', 
 test('Preview accepts a past date in the configured time zone', { skip: !testDatabase }, async (context) => {
   const article = {
     title: 'December release', url: `${baseUrl}/december`, source,
-    publishedAt: '2040-12-11T04:30:00.000Z', excerpt: null, body: 'A new API was released.',
+    publishedAt: '2040-12-11T04:30:00.000Z', excerpt: null,
+    body: 'A new API was released. It supports streaming audio and JavaScript. Developers can stream audio from JavaScript applications.',
   };
   await saveArticle(article);
-  const content = JSON.stringify({ items: [{ id: 0, release: 'A new API was released.', availability: null }] });
+  const keyPoints = ['A new API was released.', 'It supports streaming audio.', 'It supports JavaScript.'];
+  const whyItMatters = 'Developers can stream audio from JavaScript applications.';
+  const content = JSON.stringify({ items: [{ id: 0, release: 'A new API was released.', availability: null, keyPoints, whyItMatters }] });
   context.mock.method(globalThis, 'fetch', async () => Response.json({ message: { content } }));
   const input = { date: '2040-12-10' };
 
@@ -132,6 +143,11 @@ test('Preview accepts a past date in the configured time zone', { skip: !testDat
   assert.equal(preview.sources.length, 1);
   assert.equal(preview.sources[0].url, article.url);
   assert.equal(preview.heading, `Preview for 2040-12-10 · ${source}`);
+  assert.equal(preview.sources[0].keyPoints.length, 3);
+  assert.equal(preview.sources[0].keyPoints[0], keyPoints[0]);
+  assert.equal(preview.sources[0].keyPoints[1], keyPoints[1]);
+  assert.equal(preview.sources[0].keyPoints[2], keyPoints[2]);
+  assert.equal(preview.sources[0].whyItMatters, whyItMatters);
 
   const [rows] = await database.execute<RowDataPacket[]>(
     'SELECT CAST(content AS CHAR) AS content, article_count FROM daily_summaries WHERE summary_date = ? AND time_zone = ?',
@@ -148,6 +164,11 @@ test('Preview accepts a past date in the configured time zone', { skip: !testDat
   assert.equal(saved.sources[0].source, source);
   assert.equal(saved.sources[0].coverage, preview.sources[0].coverage);
   assert.equal(saved.sources[0].summary, preview.sources[0].summary);
+  assert.equal(saved.sources[0].keyPoints.length, 3);
+  assert.equal(saved.sources[0].keyPoints[0], keyPoints[0]);
+  assert.equal(saved.sources[0].keyPoints[1], keyPoints[1]);
+  assert.equal(saved.sources[0].keyPoints[2], keyPoints[2]);
+  assert.equal(saved.sources[0].whyItMatters, whyItMatters);
 });
 
 test('Preview rejects an impossible calendar date', async () => {
@@ -180,10 +201,12 @@ test('Today uses feed text first, reads a reviewed page, and labels an unavailab
   const researchBody = 'The database contains predictions for six species.';
   const releaseSentence = 'Google released Gemini Transcribe 1 for recordings up to eight hours.';
   const availability = 'Developers can access it through the Gemini API.';
+  const keyPoints = ['Gemini Transcribe 1 handles recordings.', 'Recordings can last up to eight hours.', 'The model is available through the Gemini API.'];
+  const whyItMatters = 'Developers can use the API to transcribe long audio recordings.';
   const ollamaFetch = context.mock.method(globalThis, 'fetch', async (url: Parameters<typeof fetch>[0]) => {
     if (String(url) === researchUrl) return new Response(`<div class="rich-text"><p>${researchBody}</p></div>`);
     if (String(url) === unavailableUrl) return new Response(null, { status: 404 });
-    const content = JSON.stringify({ items: [{ id: 0, release: releaseSentence, availability }] });
+    const content = JSON.stringify({ items: [{ id: 0, release: releaseSentence, availability, keyPoints, whyItMatters }] });
     return Response.json({ message: { content } });
   });
 
@@ -199,11 +222,16 @@ test('Today uses feed text first, reads a reviewed page, and labels an unavailab
   assert.equal(preview.heading, 'Today’s preview · Google DeepMind');
   assert.equal(preview.summary, `${releaseSentence} ${availability}`);
   assert.equal(preview.sources[0].summary, preview.summary);
+  assert.equal(preview.sources[0].keyPoints.length, 3);
+  assert.equal(preview.sources[0].keyPoints[0], keyPoints[0]);
+  assert.equal(preview.sources[0].whyItMatters, whyItMatters);
   assert.equal(preview.sources.length, 2);
   assert.equal(preview.sources[0].url, releaseUrl);
   assert.equal(preview.sources[1].url, unavailableUrl);
   assert.equal(preview.sources[1].coverage, 'Headline only');
   assert.equal(preview.sources[1].summary, null);
+  assert.equal(preview.sources[1].keyPoints.length, 0);
+  assert.equal(preview.sources[1].whyItMatters, null);
 });
 
 test('Today shows a message when the model skips every article', async (context) => {

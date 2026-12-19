@@ -54,3 +54,22 @@ export async function findArticlesNearDate(utcDate: string): Promise<RssArticle[
   );
   return articles;
 }
+
+/**
+ * Read articles around a calendar-date range for a later time-zone check.
+ * @param startDate The first date in YYYY-MM-DD format.
+ * @param endDate The last date in YYYY-MM-DD format, included in the range.
+ * @returns Saved articles, newest first, with one extra UTC day on each side.
+ */
+export async function findArticlesNearDateRange(startDate: string, endDate: string): Promise<RssArticle[]> {
+  const [articles] = await db.execute<(RowDataPacket & RssArticle)[]>(
+    `SELECT title, url, source, excerpt, body,
+            DATE_FORMAT(published_at, '%Y-%m-%dT%H:%i:%sZ') AS publishedAt
+     FROM articles
+     WHERE published_at >= DATE_SUB(CAST(? AS DATE), INTERVAL 1 DAY)
+       AND published_at < DATE_ADD(CAST(? AS DATE), INTERVAL 2 DAY)
+     ORDER BY published_at DESC, id DESC`,
+    [startDate, endDate],
+  );
+  return articles;
+}

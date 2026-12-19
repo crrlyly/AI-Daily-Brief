@@ -6,6 +6,28 @@ Database tests load `tests/helpers/test-environment.ts` before the shared pool. 
 
 ## Run the tests
 
+### Daily card details: browser display
+
+Used the built frontend and real Express with a temporary five-story saved issue in the verified separate database. Confirmed three saved points and the benefit sentence display exactly; a one-point story shows only one bullet; null relevance, older records, and headline-only entries hide unavailable sections. The key-point/relevance Lorem ipsum blocks are gone. Original links remain correct, and pagination shows four cards then one with its own saved details. At 320, 768, and 1440 pixels there was no horizontal overflow. Opening and reading the saved issue made no generation POSTs. The fixture was removed and temporary server stopped. All 75 existing tests passed, plus lint, type checking, and build. No automated tests were added or changed.
+
+### Daily card details: generation and storage
+
+Existing tests in [summaries.preview.test.ts](../tests/summaries/summaries.preview.test.ts) now check that the past-date POST response and its MySQL row contain all three key points and the developer-benefit sentence. The midnight test verifies fewer points and null relevance; the reviewed-page test verifies normal details plus an empty list/null for a headline-only source. The existing save/read test in [daily-summary-repository.test.ts](../tests/daily-summary-repository.test.ts) checks every saved point and the relevance sentence through SQL and repository readback. No tests were added or removed.
+
+All 75 tests passed in the separate database, plus lint, type checking, and build. A separate manual check used the configured remote Ollama with a clearly fictional sample release, saved/read the result in the verified test database, and confirmed three points and a nonempty benefit sentence. Cleanup removed the sample article and daily-summary row. App data and frontend cards were unchanged. Model fact quality remains a manual review concern; structural validation cannot prove claims are true.
+
+Copied-text rule removal: deleted `tests/copied-passage.test.ts` because its two tests exercised only the removed phrase-matching helper. No replacement tests were added. All 75 remaining tests passed in the separate MySQL database, along with lint, type checking, and build. The prompts request original wording; generation no longer checks or warns about a fixed number of matching words.
+
+### Weekly title verification
+
+The existing weekly-generation success test now checks the returned title. Weekly storage tests check the title is saved/read and replaced in the existing content JSON. The weekly POST tests verify the generated title reaches both the database and response. No new tests were added: all 77 passed in the separate database, plus lint, type checking, and build. Browser-controlled saved responses confirmed title display at 320, 768, and 1440 pixels without overflow, unchanged paragraph/date range, and This week in AI for older records lacking a title. Loading the real older saved overview also showed that fallback and made no generation POST. A read-only remote-model sample generated a title successfully. No app overview was overwritten; automatic refresh remains unconnected.
+
+### Saved weekly overview: browser verification
+
+The built frontend and real local Express server read the app's saved weekly overview through GET, displaying December 14–18, 2026. Opening made no generation POSTs. Browser-controlled responses verified the loading message, missing-save message, and failed-read message; none triggered generation. Selecting an older saved daily result kept the same weekly paragraph. At 320, 768, and 1440 pixels there was no horizontal overflow. No model calls or app-database writes occurred. The temporary server was stopped. All 77 existing tests passed in the separate database, plus lint, type checking, and build; no tests were added or changed.
+
+Daily-summary readability refactor: all 64 existing tests passed in the separate MySQL database, including feed-body preference, reviewed-page fallback, headline-only coverage, skipped articles, date selection, and saved-summary behavior. Lint, type checking, and build passed. No tests or assertions were added or changed, and no live Ollama requests were made for this refactor.
+
 Smooth-scroll follow-up: browser checks at 390 and 1440 pixels verified Archive reaches the date section and Today returns to the top with computed `scroll-behavior: smooth`. Reduced-motion preference produced `auto`. Used controlled missing-summary responses. All 61 existing tests, lint, type checking, and build passed.
 
 Navbar blur follow-up: browser styles confirmed 85% background opacity and `blur(4px)` at 320, 768, and 1440 pixels. The header stayed at the top after scrolling, with no horizontal overflow. Controlled missing-summary responses were used for this display check. All 61 existing tests, lint, type checking, and build passed.
@@ -190,9 +212,9 @@ node --import tsx --test --test-name-pattern="rejects an HTTP feed URL" tests/so
 
 ### Include the MySQL tests
 
-1. Create a separate MySQL database for tests. In MySQL Workbench, select it and run [migration 001](../db/migrations/001_create_sources.sql), [migration 002](../db/migrations/002_create_articles.sql), [migration 003](../db/migrations/003_add_article_body.sql), [migration 004](../db/migrations/004_create_daily_summaries.sql), and [migration 005](../db/migrations/005_add_summary_article_count.sql) in order. Run each migration only once.
+1. Create a separate MySQL database for tests. In MySQL Workbench, select it and run [migration 001](../db/migrations/001_create_sources.sql), [migration 002](../db/migrations/002_create_articles.sql), [migration 003](../db/migrations/003_add_article_body.sql), [migration 004](../db/migrations/004_create_daily_summaries.sql), [migration 005](../db/migrations/005_add_summary_article_count.sql), and [migration 006](../db/migrations/006_create_weekly_summaries.sql) in order. Run each migration only once.
 2. In your local `.env`, use `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, and `MYSQL_PASSWORD` for an account that can read, insert, update, and delete rows in the test database. Keep `MYSQL_DATABASE` set to the regular app database. Use [the settings template](../.env.example) for the variable names.
-3. Set `MYSQL_TEST_DATABASE` to the separate database name and run the suite:
+3. Set `MYSQL_TEST_DATABASE` to the separate database name and run the suite. The clean database `ai_daily_brief_weekly_test_4a291b75` already has all six migrations and was used for the latest full verification:
 
 ```powershell
 $env:MYSQL_TEST_DATABASE = 'your_separate_test_database'
@@ -288,6 +310,67 @@ File: [tests/article-repository.test.ts](../tests/article-repository.test.ts)
 | `saving the same RSS article twice keeps one row and fills in a missing feed body` | The repository imports the same URL again when a body becomes available. | MySQL keeps one row with the original fields and fills in the missing body. | MySQL |
 
 ## Summaries
+
+### GET /api/summaries/weekly
+
+File: [tests/summaries/summaries.weekly.get.test.ts](../tests/summaries/summaries.weekly.get.test.ts). Requires a separate MySQL database with migrations through 006. Ollama is unconfigured. Setup refuses to overwrite an existing current-week `Etc/UTC` row; cleanup removes only the key reserved after that check.
+
+| Test name | What it verifies | Expected result |
+| --- | --- | --- |
+| `GET weekly returns the saved overview without Ollama configured` | Loads the current week's paragraph, links, date range, and timestamps. | HTTP 200 with the stored fields; no generation. |
+| `GET weekly returns 404 when this week has no saved overview` | Reads a missing current-week row. | HTTP 404 with a clear missing-overview error. |
+
+The GET endpoint changes no database rows. Setup inserts a sample for the saved-result test and removes it afterward.
+
+### POST /api/summaries/weekly
+
+File: [tests/summaries/summaries.weekly.post.test.ts](../tests/summaries/summaries.weekly.post.test.ts). Requires the separate database through migration 006 and starts its own local Ollama HTTP stand-in. No globals are mocked. Setup reserves the current New York weekly key only if unused, adds a uniquely named article, and refuses existing bodyless weekly articles so tests do not fetch live pages. Use a clean test database if this safeguard fails; do not delete unrelated data. Cleanup removes the reserved weekly row and its own sample article.
+
+| Test name | What it verifies | Expected result |
+| --- | --- | --- |
+| `POST weekly generates and saves a missing overview` | Creates the overview and checks the row exists before inspecting its date range, time zone, paragraph, and original link fields. | HTTP 200; one complete saved result matching the response. |
+| `POST weekly reuses today’s saved overview without Ollama configured` | Sends `{}` after today's result is already saved. | HTTP 200 with the existing paragraph and unchanged update time. |
+| `POST weekly refreshes an overview with an older through-date` | Sends `{}` with an older saved date. | HTTP 200 with the replacement saved through today. |
+| `POST weekly refresh true replaces an overview already saved today` | Explicitly requests replacement with `{"refresh":true}`. | HTTP 200 with new generated text saved to the same weekly key. |
+| `POST weekly preserves saved content and times when Ollama fails` | The local stand-in returns HTTP 503 during refresh. | Express returns HTTP 500; saved paragraph and both timestamps remain unchanged. |
+
+Run either file with `node --env-file-if-exists=.env --import tsx --test tests/summaries/summaries.weekly.get.test.ts` or replace `get` with `post`. The final full run used clean database `ai_daily_brief_weekly_test_4a291b75`: all 77 tests passed without skips, plus lint, type checking, and build. Manual requests also confirmed a string refresh flag and malformed JSON return 400. The expected Ollama failure test logs its error in the terminal; that log does not indicate a failed test. Postman instructions are in the [weekly API section](API.md#weekly-overview).
+
+### Weekly article read (no endpoint yet)
+
+File: [tests/weekly-articles.test.ts](../tests/weekly-articles.test.ts). Run just this file with `node --env-file-if-exists=.env --import tsx --test tests/weekly-articles.test.ts`, using `MYSQL_TEST_DATABASE` as described below. All three tests require the separate MySQL database, not Ollama or live feeds. Setup saves six uniquely labeled samples; cleanup removes only those samples. The weekly read itself changes no database rows.
+
+| Test name | What it checks | Expected result |
+| --- | --- | --- |
+| `weekly articles include Monday midnight through the end of today in New York` | Both weekly date boundaries, undated exclusions, newest-first order, and retained feed text. | Only the Monday-midnight and Thursday-end samples are returned for Thursday, December 17. |
+| `Monday starts a new weekly article range` | A Monday read excludes the previous week and later days. | Only the Monday-midnight sample is returned. |
+| `weekly articles use the supplied time zone to decide which day an article belongs to` | The same timestamp can belong to different local days. | Tokyo includes both Monday samples, including one that was still Sunday in New York. |
+
+### Weekly overview storage (no endpoint yet)
+
+File: [tests/weekly-summary-repository.test.ts](../tests/weekly-summary-repository.test.ts). Run `node --env-file-if-exists=.env --import tsx --test tests/weekly-summary-repository.test.ts` with `MYSQL_TEST_DATABASE` configured as described below. Requires the verified separate MySQL database with migration 006 applied. No Ollama or other external service is needed. Setup verifies database selection; cleanup removes only the unique storage key reserved for these tests and closes the pool.
+
+| Test name | What it checks | Expected result |
+| --- | --- | --- |
+| `saving a weekly overview preserves the paragraph, links, and date range` | SQL confirms the row exists before checking all supplied content and dates; readback confirms metadata and timestamps. | One row with the original paragraph, link title/URL/publisher, Monday, through-date, time zone, and equal first-save timestamps. |
+| `saving a weekly overview again updates one row and preserves its creation time` | Replaces a saved overview for the same Monday and time zone. | One row, updated paragraph/links/through-date, unchanged creation time, and an update time at or after creation. |
+| `reading a week without a saved overview returns null` | Reads a week without a row under the test's unique key. | `null`; no row is written. |
+
+Migration 006 was applied to the separate MySQL 8.0.41 database only. All 70 tests passed with no skips, plus lint, type checking, and build. A read-only cleanup check confirmed zero rows remained in the new weekly table. The app database was not changed.
+
+### Weekly overview generation (no endpoint yet)
+
+Language-quality follow-up: several direct, read-only remote-model trials used the saved weekly articles and revised plain-language prompts. `qwen2.5:7b-instruct` still produced jargon and list-like prose; readability is not verified as fixed. Input-shortening and style-example experiments were discarded, leaving the existing text selection intact. Official article checks showed why support upgrades and preview availability need careful wording. No saved weekly content or model configuration changed. All 77 functional tests, lint, type checking, and build passed; these checks do not establish narrative quality or factual accuracy.
+
+File: [tests/weekly-summary.test.ts](../tests/weekly-summary.test.ts). Run `node --import tsx --test tests/weekly-summary.test.ts`. Setup starts a local HTTP stand-in for Ollama; cleanup closes it. No database, live feed, or remote model is required, and no globals are mocked. These tests change no database rows.
+
+| Test name | What it checks | Expected result |
+| --- | --- | --- |
+| `weekly overview combines article text and preserves the background source links` | Two saved bodies are sent through `/api/chat`, and links come from the original inputs. | Returns the model's paragraph and both original background-source links. |
+| `weekly overview reports unavailable article text without calling Ollama` | An unreadable, unreviewed page provides no evidence. | Returns the missing-text message and no sources; the stand-in receives nothing. |
+| `weekly overview rejects an invalid Ollama reply` | The model returns a number instead of summary text. | Zod rejects the response. |
+
+Live verification used the configured remote Ollama and six saved articles for December 14–18, 2026, in America/New_York. It produced a paragraph and six original background links. An initial model-selected ID approach misattributed some links, so the final simpler function preserves all readable input links directly. Nothing was saved to MySQL. All 67 tests passed with the separate test database, plus lint, type checking, and build. Model wording and factual accuracy still require review; the automated tests check the data flow and response structure.
 
 ### GET /api/summaries/:date/updates
 
@@ -392,16 +475,3 @@ These tests use a real local Express server and controlled RSS replies. The MySQ
 | `POST /api/articles/import rejects an unknown feed` | Sends an unsupported feed ID. | HTTP 400 naming the supported feeds. | No database |
 | `POST /api/articles/import rejects another browser origin` | Sends a request from another site. | HTTP 403. | No database |
 | `POST /api/articles/import reports a feed download failure` | Simulates a 503 from the feed. | HTTP 500 with safe error text and zero completed counts. | No database |
-
-## Copied passage comparison
-
-File [tests/copied-passage.test.ts](../tests/copied-passage.test.ts). These two tests compare plain strings. They use no mocks, database, or external service. They replace the earlier mocked summary tests for these same behaviors.
-
-The tests check phrase detection only. In the preview, a detected phrase now prints a terminal warning instead of blocking the summary. They do not test terminal output.
-
-| Test | What it verifies | Expected result |
-| --- | --- | --- |
-| `copied passage check returns the original matching twelve-word phrase` | Matches across capitalization and punctuation differences. | Returns the matching twelve words with the summary's original case and punctuation. |
-| `copied passage check returns null for a rewritten summary` | Checks a rewrite without a matching twelve-word passage. | Returns null. |
-
-The December 10 API was also checked with real saved articles and remote Ollama. It returned HTTP 200 with two summaries and no copying rejection on that attempt. A temporary two-minute timeout was used in the test process; local .env settings were unchanged.

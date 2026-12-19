@@ -4,6 +4,8 @@ export interface SummaryStory {
   source: string;
   coverage: string;
   summary: string | null;
+  keyPoints?: string[];
+  whyItMatters?: string | null;
 }
 
 export interface SummaryPreview {
@@ -20,6 +22,36 @@ export interface SavedSummary {
   createdAt: string;
   updatedAt: string;
   articleCount: number | null;
+}
+
+export interface SavedWeeklySummary {
+  weekStart: string;
+  throughDate: string;
+  timeZone: string;
+  content: {
+    title?: string;
+    summary: string;
+    sources: { title: string; url: string; source: string }[];
+  };
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * Read this week's saved overview without generating or changing anything.
+ * @param signal Optional signal to cancel the read when the page closes.
+ * @returns The saved overview and dates, or null if none is saved this week.
+ * @throws If the request fails or times out.
+ */
+export async function getSavedWeeklySummary(signal?: AbortSignal): Promise<SavedWeeklySummary | null> {
+  const timeout = AbortSignal.timeout(15_000);
+  const response = await fetch('/api/summaries/weekly', {
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error('Unable to load the weekly overview.');
+  const saved = await response.json();
+  return saved;
 }
 
 export interface SummaryUpdates {

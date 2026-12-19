@@ -28,13 +28,29 @@ The design target is MySQL 8.4 with **InnoDB**, the part of MySQL that stores th
 | --- | --- |
 | `summary_date` | The newsletter's calendar date, such as `2026-12-10`. |
 | `time_zone` | The time zone used to choose that day's articles. Together with the date, it identifies one row. |
-| `content` | The complete result as JSON: heading, summary, and article cards with original links, publisher names, coverage labels, and individual summaries. JSON keeps these related values together as one structured object. |
+| `content` | The complete result as JSON: heading, summary, and article cards with original links, publisher names, coverage labels, individual summaries, and new per-story `keyPoints` and `whyItMatters` fields. JSON keeps these related values together as one structured object. |
 | `article_count` | Added by [migration 005](../db/migrations/005_add_summary_article_count.sql). The number of saved articles considered during generation, including any skipped by Ollama. Older summaries start with `NULL`, meaning unknown, until regenerated. |
 | `created_at`, `updated_at` | UTC times for the first save and latest save. |
+
+New daily generations save up to three article-supported key points and an optional developer-benefit sentence inside each source object. No new columns or migration are needed. Older content without these fields stays readable; adding them to an existing issue requires manual regeneration. Cards display these saved fields when present and hide their sections for older entries without them.
 
 `saveDailySummary(date, timeZone, content, articleCount)` saves the complete result and its input count in one SQL statement. Replacing it preserves `created_at` and sets `updated_at`. The controller passes the size of the article list loaded before calling Ollama, so an article arriving during generation is not counted as already considered. `getDailySummary(date, timeZone)` returns the saved object, count, and save times, or `null` when nothing is saved. Both functions live in [daily-summary-repository.ts](../server/repositories/daily-summary-repository.ts) and use SQL placeholders. They expect finished application content; they do not generate or validate an AI response.
 
 The single-row replacement uses MySQL's [duplicate-key update](https://dev.mysql.com/doc/refman/8.0/en/insert-on-duplicate.html). The [JSON column](https://dev.mysql.com/doc/refman/8.0/en/json.html) stores the structured result without separate tables for each card. Revision history and merging stories are deferred.
+
+## Weekly summaries table
+
+[Migration 006](../db/migrations/006_create_weekly_summaries.sql) creates `weekly_summaries`. It has been verified in the separate test databases and applied to the app database for Task 4. The app table started empty. Existing tables are unchanged.
+
+| Column | What it stores |
+| --- | --- |
+| `week_start` | The Monday identifying the week, such as `2026-12-14`. |
+| `through_date` | The last calendar day included, such as `2026-12-18`. This will support the daily refresh decision later. |
+| `time_zone` | The configured newsletter time zone. Together with Monday, it identifies one row. |
+| `content` | JSON containing the weekly title, overview paragraph, and original background-source links. Older rows may lack a title and remain readable; the page shows This week in AI. |
+| `created_at`, `updated_at` | UTC times for the first save and latest successful replacement. |
+
+[`saveWeeklySummary()`](../server/repositories/weekly-summary-repository.ts) writes a completed result using SQL placeholders. Saving the same Monday and time zone replaces `content` and `through_date`, updates `updated_at`, and preserves `created_at`. `getWeeklySummary()` reads the content, date range, and timestamps, or returns `null` if missing. These functions do not generate, validate, or automatically refresh overviews. The [weekly Express controller](API.md#weekly-overview) decides when to generate and save.
 
 ## Planned tables
 

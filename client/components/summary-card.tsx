@@ -1,14 +1,15 @@
 import type { SummaryStory } from '../services/summary-service';
 
 /**
- * Display one saved story with its original link and labeled missing-content placeholders.
+ * Display one saved story, its available key points, developer relevance, and original link.
  *
  * @param props The saved story and its position in the full daily list.
- * @param props.story The title, summary, publisher, coverage label, and original URL.
+ * @param props.story The saved story, including optional key points and a why-it-matters sentence.
  * @param props.position The story number, starting at 1 and continuing across pages.
- * @returns One article. Categories, key points, and relevance text remain Lorem ipsum placeholders.
+ * @returns One article. Missing key points and relevance sections are hidden; category remains a placeholder.
  */
 export function SummaryCard({ story, position }: { story: SummaryStory; position: number }) {
+  const keyPoints = story.keyPoints ?? [];
   return (
     <article className="min-w-0 border-t border-line pb-8 pt-6 sm:pt-8">
       <div className="flex items-start justify-between gap-4 text-[9px] uppercase tracking-[0.15em] text-muted">
@@ -26,17 +27,19 @@ export function SummaryCard({ story, position }: { story: SummaryStory; position
         {story.summary || 'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.'}
       </p>
 
-      <p className="mt-5 text-[9px] uppercase tracking-wider text-muted">Key points · placeholder</p>
-      <ul className="mt-3 space-y-2 text-xs leading-6 text-muted">
-        <li className="flex gap-3"><span aria-hidden="true" className="text-accent">—</span><span>Lorem ipsum dolor sit amet, consectetur adipiscing elit.</span></li>
-        <li className="flex gap-3"><span aria-hidden="true" className="text-accent">—</span><span>Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</span></li>
-        <li className="flex gap-3"><span aria-hidden="true" className="text-accent">—</span><span>Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris.</span></li>
-      </ul>
+      {keyPoints.length > 0 && <div className="mt-5">
+        <p className="text-[9px] uppercase tracking-wider text-muted">Key points</p>
+        <ul className="mt-3 space-y-2 text-xs leading-6 text-muted">
+          {keyPoints.map((point, index) => (
+            <li key={index} className="flex gap-3"><span aria-hidden="true" className="shrink-0 text-accent">—</span><span className="min-w-0 break-words">{point}</span></li>
+          ))}
+        </ul>
+      </div>}
 
-      <div className="mt-5 border-l border-accent/40 pl-3 text-xs leading-6 text-muted">
-        <p className="text-[9px] uppercase tracking-wider">Why it matters · placeholder</p>
-        <p className="mt-2"><span aria-hidden="true" className="text-accent">↳ </span>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt.</p>
-      </div>
+      {story.whyItMatters && <div className="mt-5 break-words border-l border-accent/40 pl-3 text-xs leading-6 text-muted">
+        <p className="text-[9px] uppercase tracking-wider">Why it matters</p>
+        <p className="mt-2"><span aria-hidden="true" className="text-accent">↳ </span>{story.whyItMatters}</p>
+      </div>}
 
       {story.url ? <a href={story.url} target="_blank" rel="noreferrer" className="mt-5 inline-block py-2 text-[9px] uppercase tracking-[0.2em] text-muted hover:text-accent">
         Read original <span aria-hidden="true">↗</span><span className="sr-only"> (opens in a new tab)</span>
